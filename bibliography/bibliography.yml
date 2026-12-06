@@ -38,10 +38,10 @@ mcuboot-lms-pr:
   parent:
     type: Repository
     title: mcu-tools/mcuboot
-  note: "Open, last updated 2026-06-05; simulator support only, no platform implementations"
+  note: "Opened as draft 2026-04-23, ready for review 2026-05-01; still open with review activity up to 2026-12-04"
   url:
     value: https://github.com/mcu-tools/mcuboot/pull/2707
-    date: 2026-10-16
+    date: 2026-12-06
 
 mcuboot-pqc-discussion:
   type: web

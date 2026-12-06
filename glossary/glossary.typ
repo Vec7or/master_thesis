@@ -72,7 +72,7 @@
     key: "bsi",
     short: "BSI",
     long: "Bundesamt für Sicherheit in der Informationstechnik",
-    description: [The federal cybersecurity authority of Germany.See: https://www.bsi.bund.de/],
+    description: [The federal cybersecurity authority of Germany. See: https://www.bsi.bund.de/],
   ),
   (
     key: "pqc",
