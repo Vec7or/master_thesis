@@ -63,6 +63,18 @@
     description: [The standards body of the United States Department of Commerce, which publishes the FIPS and SP series and runs the standardisation process for #gls("pqc", first: false) whose outputs this work builds on. See: https://www.nist.gov/],
   ),
   (
+    key: "nsa",
+    short: "NSA",
+    long: "National Security Agency",
+    description: [The signals intelligence and cybersecurity agency of the United States. See: https://www.nsa.gov/],
+  ),
+  (
+    key: "bsi",
+    short: "BSI",
+    long: "Bundesamt für Sicherheit in der Informationstechnik",
+    description: [The federal cybersecurity authority of Germany.See: https://www.bsi.bund.de/],
+  ),
+  (
     key: "pqc",
     short: "PQC",
     long: "Post-Quantum Cryptography",

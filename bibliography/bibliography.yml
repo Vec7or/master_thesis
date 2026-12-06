@@ -260,20 +260,16 @@ fips-186-5:
     value: https://doi.org/10.6028/NIST.FIPS.186-5
     date: 2026-11-08
 
-nist-ir-8610:
-  type: Report
-  title: "Status Report on the Second Round of the Additional Digital Signature Schemes for the NIST Post-Quantum Cryptography Standardization Process"
-  author: ["Gorjan Alagic", "Maxime Bros", "Pierre Ciadoux", "Quynh Dang", "Thinh Dang", "John Kelsey", "Jacob Lichtinger", "Yi-Kai Liu", "Carl Miller", "Dustin Moody", "Rene Peralta", "Ray Perlner", "Angela Robinson", "Hamilton Silberg", "Daniel Smith-Tone", "Noah Waller"]
-  date: 2026-05
-  publisher:
-    name: National Institute of Standards and Technology
-    location: Gaithersburg, MD, USA
-  serial-number:
-    serial: "NIST IR 8610"
-    doi: "10.6028/NIST.IR.8610"
+nist-pqc-dig-sig-round3:
+  type: Web
+  title: "Round 3 Additional Signatures"
+  subtitle: "Post-Quantum Cryptography: Additional Digital Signature Schemes"
+  author: National Institute of Standards and Technology
+  date: 2026-10-13
+  note: "HAWK entry: the submission team has withdrawn HAWK from the additional digital signatures standardization process"
   url:
-    value: https://doi.org/10.6028/NIST.IR.8610
-    date: 2026-11-08
+    value: https://csrc.nist.gov/projects/pqc-dig-sig/round-3-additional-signatures
+    date: 2026-12-06
 
 nist-ir-8547:
   type: Report
@@ -289,3 +285,112 @@ nist-ir-8547:
   url:
     value: https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf
     date: 2026-11-20
+
+mcuboot-design:
+  type: web
+  title: "Bootloader design (docs/design.md)"
+  author: "MCUboot project"
+  parent:
+    type: Repository
+    title: mcu-tools/mcuboot
+  note: "Commit f558b0763b7c0fef8a8531c2dea44bc3ebf5372f (2026-11-30). Sections Security, Integrity check, Using hardware keys for verification, Hardware-based downgrade prevention"
+  url:
+    value: https://github.com/mcu-tools/mcuboot/blob/f558b0763b7c0fef8a8531c2dea44bc3ebf5372f/docs/design.md
+    date: 2026-12-04
+
+mcuboot-image-validate:
+  type: web
+  title: "Image validation (boot/bootutil/src/image_validate.c)"
+  author: "MCUboot project"
+  parent:
+    type: Repository
+    title: mcu-tools/mcuboot
+  note: "Commit f558b0763b7c0fef8a8531c2dea44bc3ebf5372f (2026-11-30). Signature type selected by compile-time define; more than one rejected with #error"
+  url:
+    value: https://github.com/mcu-tools/mcuboot/blob/f558b0763b7c0fef8a8531c2dea44bc3ebf5372f/boot/bootutil/src/image_validate.c
+    date: 2026-12-04
+
+anthropic-galactic-lattice:
+  type: Article
+  title: "Galactic quasi-polynomial quantum algorithms for integral and module lattices"
+  author: Anthropic
+  date: 2026-11
+  note: "Published together with three companion papers and Lean formalizations"
+  url:
+    value: https://github.com/anthropics/formal-math
+    date: 2026-12-04
+
+straznickas-weis-hawk:
+  type: Article
+  title: "HAWK-n key recovery reduces to SVP in dimension n/2 + 1"
+  author: ["Zygimantas Straznickas", "Stephen A. Weis"]
+  date: 2026-08-03
+  serial-number:
+    serial: "2026/1593"
+  parent:
+    type: Periodical
+    title: Cryptology ePrint Archive
+  note: "Unconditional deterministic polynomial-time reduction to an exact SVP oracle; the attack that preceded the withdrawal of Hawk"
+  url:
+    value: https://eprint.iacr.org/2026/1593
+    date: 2026-12-05
+
+nsa-pqc-press-release:
+  type: Web
+  title: "NSA Advises Immediate Transition to Post-Quantum Cryptography to Protect National Security Systems"
+  author: National Security Agency
+  date: 2026-12-02
+  publisher:
+    name: National Security Agency/Central Security Service
+    location: Fort Meade, MD, USA
+  url:
+    value: https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/
+    date: 2026-12-04
+
+bsi-tr-02102-1:
+  type: Report
+  title: "Cryptographic Mechanisms: Recommendations and Key Lengths"
+  author: Bundesamt für Sicherheit in der Informationstechnik
+  date: 2026-01-23
+  serial-number:
+    serial: "BSI TR-02102-1"
+    version: "2026-01"
+  publisher:
+    name: Bundesamt für Sicherheit in der Informationstechnik
+    location: Bonn, Germany
+  note: "Section 5.3.4: ML-DSA at Categories 3 and 5 only, all SP 800-208 parameter sets recommended, firmware and software update signing named as the scenario for stateful schemes, quantum-safe signatures recommended only in combination with a classical one"
+  url:
+    value: https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf
+    date: 2026-12-05
+
+nsa-csa-immediate-actions:
+  type: Report
+  title: "Immediate Actions to Push Toward Post-Quantum"
+  subtitle: "Cybersecurity Advisory"
+  author: National Security Agency
+  date: 2026-12
+  serial-number:
+    serial: "PP-26-4956"
+    version: "1.0"
+  publisher:
+    name: National Security Agency/Central Security Service
+    location: Fort Meade, MD, USA
+
+pqc-joint-statement:
+  type: Misc
+  title: "Joint statement in support of the U.S. government guidance on post-quantum cryptography"
+  author: ["Amazon", "Anthropic", "Apple", "Cloudflare", "Google", "Meta", "Microsoft", "OpenAI", "Oracle"]
+  date: 2026-12-03
+  parent:
+    type: Blog
+    title: "Supporting the U.S. government's guidance on post-quantum cryptography"
+    author: "Heather Adkins"
+    date: 2026-12-03
+    publisher:
+      name: Google
+    parent:
+      type: Blog
+      title: The Keyword
+  url:
+    value: https://blog.google/innovation-and-ai/technology/safety-security/post-quantum-cryptography-statement/
+    date: 2026-12-05
