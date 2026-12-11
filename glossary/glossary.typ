@@ -51,6 +51,12 @@
     description: [Volatile working memory. For signature verification the relevant figure is the high-water mark of stack and heap reached during the operation.],
   ),
   (
+    key: "mpu",
+    short: "MPU",
+    long: "Memory Protection Unit",
+    description: [Hardware unit of a microcontroller that enforces access permissions (read, write, execute) on a configurable set of address regions. Unlike a memory management unit it performs no address translation.],
+  ),
+  (
     key: "ncsc",
     short: "NCSC",
     long: "National Cyber Security Centre",
