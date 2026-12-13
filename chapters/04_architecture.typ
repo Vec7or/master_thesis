@@ -16,7 +16,7 @@ Every cryptographic primitive the boot chain depends on, including the hash func
 + *Single #gls("mcuboot", first: false), permanently locked.* #gls("mcuboot", first: false) is installed once and write-protected permanently at commissioning.
 + *Single #gls("mcuboot", first: false), updated in place.* #gls("mcuboot", first: false) is overwritten directly with its new version.
 + *Fixed #gls("mcuboot", first: false) core with verifier modules in two slots.* The exchangeable code is kept in two slots. The active slot verifies an update written into the passive slot and requests the switch. The fixed code only carries out the switch and falls back if the new code does not confirm a successful boot. The fixed code therefore needs no cryptography. In this option, the boundary between fixed and exchangeable code is drawn inside #gls("mcuboot", first: false): only the verifier is duplicated, while the core with its swap logic and image handling stays fixed.
-+ *Fixed minimal anchor stage verifying two #gls("mcuboot", first: false) slots*, as done by some vendor SDKs. A fixed stage executed after reset verifies the #gls("mcuboot", first: false) in the active of two slots with a signature on every boot before starting it.
++ *Fixed minimal anchor stage verifying two #gls("mcuboot", first: false) slots*, as done by some vendor SDKs, for example the nRF Secure Immutable Bootloader @nordic-nsib. A fixed stage executed after reset verifies the #gls("mcuboot", first: false) in the active of two slots with a signature on every boot before starting it.
 + *Two #gls("mcuboot", first: false) slots behind a cryptography-free selector.* The same two-slot principle as the fixed core with verifier modules, but the boundary is drawn around the whole of #gls("mcuboot", first: false): each slot holds a complete #gls("mcuboot", first: false) and only a minimal selector that starts the active slot and swaps the slots on request stays fixed.
 
 === Decision outcome
@@ -67,6 +67,46 @@ The trust in each generation is thus established once, at installation, by its p
 - Bad: the flash for a second #gls("mcuboot", first: false) slot, measured as part of #gls("rq", first: false) 3 (@prop-bounded-cost).
 - Bad: the swap request and the active slot are protected only by the write protection, since the selector cannot verify them (@adr-write-protection). A failure of the write protection is an accepted risk.
 - Bad: the selector can never be corrected and must therefore be minimal and thoroughly tested. Its size is stated as part of #gls("rq", first: false) 3.
+
+#adr([Verification roots in the boot stage image], <adr-roots-in-boot-stage>)
+=== Context and problem statement
+The boot chain has to hold several verification roots (@prop-multiple-roots), adopt a new root only under a trusted one (@prop-root-transition) and revoke a root irreversibly (@prop-revocation). The question is where the trusted roots are kept and how they are adopted and revoked.
+
+=== Considered options
++ *Roots in protected storage, changed by signed instructions.* The boot stage reads the trusted roots from protected storage. A new root is adopted by an instruction signed under a trusted root and a root is revoked by recording it in protected storage.
++ *Roots built into the boot stage image.* Each generation of #gls("mcuboot", first: false) contains the roots it trusts together with their verifiers. A new root is adopted by installing a generation that contains it, which its predecessor verifies (@adr-boot-stage-slots). A root is revoked by installing a generation without it and raising the security version.
+
+=== Decision outcome
+#figure(
+  text(size: 8.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (auto, 1.2fr, 1fr, 1fr, 1fr),
+      inset: 4.5pt,
+      align: left,
+      table.header(
+        [*No.*],
+        [*Option*],
+        [*Root change*],
+        [*Protected storage*],
+        [*Additional code in the boot stage*],
+      ),
+      [1], [Roots in protected storage], [Signed instruction, boot stage update for a new scheme], [Roots, revocation records and security version], [Instruction format, parser and storage management],
+      [2], [Roots in the boot stage image], [Boot stage update], [Security version only], [None beyond @adr-boot-stage-slots],
+    )
+  ],
+  caption: [Comparison of the considered ways to keep the verification roots.],
+) <tab-adr-roots-in-boot-stage>
+
+- Option 1 adds a second way of changing the trusted roots next to the boot stage update, with its own signed format, parser and protected storage. A root of a new scheme still needs a boot stage update, since its verifier is code. Protected storage is scarce and every root and revocation record consumes part of it (@prop-bounded-cost).
+
+*Option 2 is therefore chosen*: the trusted roots are part of each #gls("mcuboot", first: false) generation. Adopting or revoking a root is a boot stage update as defined in @adr-boot-stage-slots. Revocation becomes irreversible through the security version in protected storage: once a generation without the revoked root has confirmed, no generation that still trusts it can run again (@prop-revocation). Application images signed under a root that the active generation no longer contains are rejected.
+
+=== Consequences
+- Good: verifiers, roots and the hash function are all replaced by one mechanism, the boot stage update.
+- Good: protected storage only has to hold the security version.
+- Bad: every root change requires a boot stage update, even if only a key is replaced and the scheme stays the same.
+- Bad: if the security version is stored in fuses, their number bounds the number of boot stage generations over the service life (@prop-bounded-cost).
 
 #adr([Write protection required from the platform], <adr-write-protection>)
 === Context and problem statement
@@ -120,10 +160,10 @@ The mechanism used by the #gls("poc", first: false) is chosen together with its 
 A signature scheme may turn out to be weak during the service life of a device. The architecture can answer this in two ways: by migration, where a new root is adopted under a trusted root (@prop-root-transition) and the weakened one is revoked (@prop-revocation), or by combining signatures so that a single broken scheme does not suffice for a forgery. Migration is available in any case. But migration covers a weakness only if the weakness becomes known and the device is migrated before the weakness can be exploited in practice. The question of this ADR is whether signatures are additionally combined, so that a break exploited before its disclosure is covered as well.
 
 === Considered options
-+ *A single signature per image.* Every image and every instruction that adopts or revokes a verification root carries a signature, which is accepted if it is valid under any trusted root. A single valid signature suffices.
-+ *Classical and post-quantum signature combined*, as recommended by #gls("bsi", first: false) @bsi-tr-02102-1. Every image and every instruction that adopts or revokes a verification root carries a classical and a post-quantum signature and both have to be valid.
-+ *Two post-quantum signatures required.* Every image and every instruction that adopts or revokes a verification root carries signatures under two different post-quantum schemes and both have to be valid.
-+ *A single designated root for the boot chain*, while applications may be signed under any trusted root. Only this root may sign new boot stage generations and authorise the adoption or revocation of a verification root.
++ *A single signature per image.* Every image, including boot stage images, carries a signature, which is accepted if it is valid under any trusted root. A single valid signature suffices.
++ *Classical and post-quantum signature combined*, as recommended by #gls("bsi", first: false) @bsi-tr-02102-1. Every image carries a classical and a post-quantum signature and both have to be valid.
++ *Two post-quantum signatures required.* Every image carries signatures under two different post-quantum schemes and both have to be valid.
++ *A single designated root for the boot chain*, while applications may be signed under any trusted root. Only this root may sign new boot stage generations, which carry the trusted roots (@adr-roots-in-boot-stage).
 
 === Decision outcome
 #figure(
@@ -144,7 +184,7 @@ A signature scheme may turn out to be weak during the service life of a device. 
       [1], [Single signature, every root authorises], [Not covered], [Not covered], [One verifier, one verification], [One key infrastructure per scheme],
       [2], [Classical and post-quantum combined], [Covered only while the classical scheme holds], [Not covered], [Two verifiers, two verifications], [Classical and post-quantum key infrastructure],
       [3], [Two post-quantum signatures], [Covered], [Not covered], [Two verifiers, two verifications], [Two post-quantum key infrastructures in parallel],
-      [4], [Single designated root for the boot chain], [Covered only for boot stage images and root changes and only if the broken scheme is not that of the designated root], [Not covered], [One verifier, designation stored on the device], [Two roles per root, migration of the designation],
+      [4], [Single designated root for the boot chain], [Covered only for boot stage images and only if the broken scheme is not that of the designated root], [Not covered], [One verifier, designation stored on the device], [Two roles per root, migration of the designation],
     )
   ],
   caption: [Comparison of the considered signature combinations.],
@@ -152,9 +192,9 @@ A signature scheme may turn out to be weak during the service life of a device. 
 
 - Option 2 depends on a classical signature, which, following the #gls("nsa", first: false) advisory of December 2026 to accelerate the transition, cannot be trusted over the service life of a device. Once the classical scheme falls, option 2 offers the same protection as option 1 at a higher cost on the device and the signer.
 - Option 3 covers an undisclosed break of one post-quantum scheme, but not a break of the hash function, since both signatures cover the same digest. Each root then consists of two schemes, so the device holds two verifiers and verifies twice on every boot. During a migration, the old and the new root are trusted at the same time and the signer operates up to four key infrastructures in parallel.
-- Option 4 only protects boot stage images and root changes and only as long as the scheme of the designated root holds. A forged application still runs, controls the update channel and can withhold the migration. So it adds complexity for little gain.
+- Option 4 only protects boot stage images and only as long as the scheme of the designated root holds. A forged application still runs, controls the update channel and can withhold the migration. So it adds complexity for little gain.
 
-*Option 1 is therefore chosen*: images and instructions that adopt or revoke a root carry a single signature and every trusted root may authorise them. The risk of a weak post-quantum scheme is answered by crypto agility rather than by combination, for the following reasons:
+*Option 1 is therefore chosen*: every image carries a single signature and every trusted root may sign it. The risk of a weak post-quantum scheme is answered by crypto agility rather than by combination, for the following reasons:
 
 - *Simplicity.* The signer operates one key infrastructure per scheme and the device verifies one signature per image.
 - *Limited gain of a combination.* No option covers an undisclosed break of the hash function. A combination therefore buys only partial protection against undisclosed breaks, at the cost of a second signature and verification per image (@prop-bounded-cost).
@@ -206,7 +246,7 @@ A new generation of #gls("mcuboot", first: false) may no longer contain the veri
 - Option 1 binds every new generation to the verifier of the old root until that root is revoked. The boot slot has to hold both verifiers and the old one stays in the boot chain, although the migration exists to replace it.
 - Option 3 leaves the previous generation without a bootable application if the new generation does not confirm, which violates @prop-safe-transition.
 
-*Option 2 is therefore chosen*: The application that brings a boot stage update is therefore signed under the old and the new root. The two signatures are alternatives: each generation verifies only the signature under a root it trusts. This is a migration measure, not a security measure. Unlike the combinations rejected in @adr-signature-combination, no boot requires two valid signatures, so the decision there that a single valid signature suffices still holds. The bridge image is only as strong as the weaker of the two roots, which is acceptable because the old root is still trusted during the window anyway. Once the new generation has confirmed, later application images carry a single signature under the new root again.
+*Option 2 is therefore chosen*: the application that brings a boot stage update is signed under the old and the new root. The two signatures are alternatives: each generation verifies only the signature under a root it trusts. This is a migration measure, not a security measure. Unlike the combinations rejected in @adr-signature-combination, no boot requires two valid signatures, so the decision there that a single valid signature suffices still holds. The bridge image is only as strong as the weaker of the two roots, which is acceptable because the old root is still trusted during the window anyway. Once the new generation has confirmed, later application images carry a single signature under the new root again.
 
 === Consequences
 - Good: a new generation only needs the verifiers of the roots it trusts, which keeps the boot slot small (@prop-bounded-cost).

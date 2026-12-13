@@ -394,3 +394,15 @@ pqc-joint-statement:
   url:
     value: https://blog.google/innovation-and-ai/technology/safety-security/post-quantum-cryptography-statement/
     date: 2026-12-05
+
+nordic-nsib:
+  type: web
+  title: "nRF Secure Immutable Bootloader"
+  author: Nordic Semiconductor
+  date: 2026
+  parent:
+    type: Reference
+    title: "nRF Connect SDK Documentation"
+  url:
+    value: https://nrfconnectdocs.nordicsemi.com/ncs/latest/nrf/samples/bootloader/README.html
+    date: 2026-12-13
