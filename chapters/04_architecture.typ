@@ -1,8 +1,224 @@
 #import "../dependencies/glossarium-0.5.10/glossarium.typ": gls, glspl
 
+// Architecture decision record heading, numbered automatically. Reference it with @<label> to get "ADR-<n>".
+#let adr(title, label) = [#counter("adr").step()#context [== ADR-#counter("adr").display(): #title]#metadata((kind: "adr"))#label]
+
 = Overview
-The FIRMUPS solution outlined in the previous project work @project-work-firmups defines a clear architecture of an update solution for embedded devices. This chapter focuses on integrating the requirements elaborated in the prestudy in #ref(<prestudy>) into the architecture and design of the solution. The main focus is in accordance with the scientific question on the ability of the solution to accommodate different connectivity types as well as the scalability capabilities of the solution. The architecture and design decisions are documented using #gls("adr", first: false)s based on the markdown #gls("adr", first: false) templates from @adr-github. The decisions are based on the prestudy done in the previous project work as well as on further research and analysis done for this chapter.
+This chapter derives an architecture for the #gls("poc", first: false) based on the properties and assumptions stated in #ref(<prestudy>). The architecture and design decisions are documented using #gls("adr", first: false)s based on the markdown #gls("adr", first: false) templates from @adr-github. The decisions are based on the prestudy as well as on further research and analysis done for this chapter.
+
+= ADRs
+
+#adr([Boot stage in two slots behind a cryptography-free selector], <adr-boot-stage-slots>)
+=== Context and problem statement
+Every cryptographic primitive the boot chain depends on, including the hash function and any primitive in the code that runs first after reset, has to be replaceable in the field (@prop-replaceable-crypto). Every replacement has to be power-fail safe, activate exactly the verified code and fall back if the new code does not work (@prop-safe-transition). The question is how the boot chain is laid out so that #gls("mcuboot", first: false) itself, which holds the verifiers, can be replaced.
+
+=== Considered options
++ *Single #gls("mcuboot", first: false), permanently locked.* #gls("mcuboot", first: false) is installed once and write-protected permanently at commissioning.
++ *Single #gls("mcuboot", first: false), updated in place.* #gls("mcuboot", first: false) is overwritten directly with its new version.
++ *Fixed #gls("mcuboot", first: false) core with verifier modules in two slots.* The exchangeable code is kept in two slots. The active slot verifies an update written into the passive slot and requests the switch. The fixed code only carries out the switch and falls back if the new code does not confirm a successful boot. The fixed code therefore needs no cryptography. In this option, the boundary between fixed and exchangeable code is drawn inside #gls("mcuboot", first: false): only the verifier is duplicated, while the core with its swap logic and image handling stays fixed.
++ *Fixed minimal anchor stage verifying two #gls("mcuboot", first: false) slots*, as done by some vendor SDKs. A fixed stage executed after reset verifies the #gls("mcuboot", first: false) in the active of two slots with a signature on every boot before starting it.
++ *Two #gls("mcuboot", first: false) slots behind a cryptography-free selector.* The same two-slot principle as the fixed core with verifier modules, but the boundary is drawn around the whole of #gls("mcuboot", first: false): each slot holds a complete #gls("mcuboot", first: false) and only a minimal selector that starts the active slot and swaps the slots on request stays fixed.
+
+=== Decision outcome
+#figure(
+  text(size: 8.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (0.3fr, 1.4fr, auto, auto, 1fr, 1fr, 1fr),
+      inset: 4.5pt,
+      align: left,
+      table.header(
+        [*No.*],
+        [*Option*],
+        [*@prop-safe-transition*],
+        [*@prop-replaceable-crypto*],
+        [*Fixed code*],
+        [*Changes to #gls("mcuboot", first: false)*],
+        [*Flash for the boot chain*],
+      ),
+      [1], [Single #gls("mcuboot", first: false), permanently locked], [No transitions], [Violated], [All of #gls("mcuboot", first: false)], [None], [One #gls("mcuboot", first: false)],
+      [2], [Single #gls("mcuboot", first: false), updated in place], [Violated], [Met], [None], [None], [One #gls("mcuboot", first: false)],
+      [3], [Fixed core with verifier modules in two slots], [Met], [Met], [#gls("mcuboot", first: false) core with swap logic and image handling], [Split into core and modules with a custom interface], [One core, two verifier slots],
+      [4], [Fixed anchor stage verifying two slots], [Met], [Violated], [Anchor stage with a signature verifier], [Minor, the anchor verifies the boot stage], [Anchor stage, two #gls("mcuboot", first: false) slots],
+      [5], [Two slots behind a cryptography-free selector], [Met], [Met], [Minimal selector], [Verification of the passive slot, swap request, boot confirmation], [Selector, two #gls("mcuboot", first: false) slots],
+    )
+  ],
+  caption: [Comparison of the considered boot chain layouts.],
+) <tab-adr-boot-stage-slots>
+
+- Option 1 freezes every verifier and every root for the service life, which violates @prop-replaceable-crypto.
+- Option 2 can replace its cryptography, but has no fallback if the update is interrupted or the new version does not boot, which violates @prop-safe-transition.
+- Option 4 is used by some vendor SDKs. It authenticates every stage it starts, so the boot chain does not depend on the write protection alone. However, its fixed verifier binds the device permanently to its signature scheme and hash function, which violates @prop-replaceable-crypto.
+
+The two remaining options (3 and 5) both fulfil the properties. The fixed core with verifier modules saves flash, but the core with its swap logic and image handling stays fixed, so more code keeps its defects for the service life of the device and splitting #gls("mcuboot", first: false) requires a custom interface between core and modules. The cryptography-free selector is therefore chosen, at the cost of the flash for a second complete #gls("mcuboot", first: false).
+
+The only fixed code is a selector executed directly after reset. It contains no cryptography and no verification root and is kept as small as possible, since every line in it carries any defect for the service life of the device. It starts #gls("mcuboot", first: false) from the active of two slots and swaps the slots when the active stage requests it. For an update, a new generation of #gls("mcuboot", first: false) is written into the passive slot by the application and activated as follows:
+
++ The active stage verifies the passive slot under a trusted root (@prop-root-transition) and checks its security version against the protected storage (@prop-revocation).
++ It requests the swap and resets immediately, without starting the application, so that the passive slot cannot be modified between verification and swap (@prop-safe-transition).
++ The selector swaps the slots or switches the active bank on hardware that supports this.
++ The new stage has to confirm a successful boot. Until then the selector reverts to the previous stage if the new one fails, for example on a watchdog reset. Only after confirmation is the security version raised, so the previous stage cannot run again (@prop-revocation).
+
+The trust in each generation is thus established once, at installation, by its predecessor and preserved afterwards by the write protection. No fixed component needs to verify anything.
+
+=== Consequences
+- Good: no cryptographic primitive is bound to the device, including the hash function (@prop-replaceable-crypto).
+- Good: #gls("mcuboot", first: false) is not split. Verifying the passive slot, the swap request and the boot confirmation are additions to it, so the changes stay close to upstream.
+- Bad: the flash for a second #gls("mcuboot", first: false) slot, measured as part of #gls("rq", first: false) 3 (@prop-bounded-cost).
+- Bad: the swap request and the active slot are protected only by the write protection, since the selector cannot verify them (@adr-write-protection). A failure of the write protection is an accepted risk.
+- Bad: the selector can never be corrected and must therefore be minimal and thoroughly tested. Its size is stated as part of #gls("rq", first: false) 3.
+
+#adr([Write protection required from the platform], <adr-write-protection>)
+=== Context and problem statement
+The selector of @adr-boot-stage-slots cannot verify anything, so the active slot and the swap request are protected only by write protection. The selector, the active slot and the swap request must therefore not be writable by the application, while the application needs the flash controller to store downloaded updates in the passive slot. With TrustZone, the application denotes the non-secure application. The question is which write protection the architecture requires from the platform.
+
+=== Considered options
++ *Permanent protection set at commissioning.* The boot chain regions are write-protected permanently when the device is commissioned, for example through option bytes.
++ *Address-range protection configured by the boot chain.* Before handing over, the boot chain restricts the application's write access to the address range of the boot chain regions, for example with the #gls("mpu", first: true).
++ *Protection of the write path that the application cannot release.* Before the application runs, every write by the application to the boot chain regions is blocked, including writes through the flash controller. The application has no means to release this protection.
+
+=== Decision outcome
+#figure(
+  text(size: 8.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (auto, 1.2fr, 1fr, 1fr, 1fr),
+      inset: 4.5pt,
+      align: left,
+      table.header(
+        [*No.*],
+        [*Option*],
+        [*Protects the boot chain from the application*],
+        [*Allows replacing the boot stage (@adr-boot-stage-slots)*],
+        [*Passive slot writable by the application*],
+      ),
+      [1], [Permanent protection set at commissioning], [Yes], [No], [Yes],
+      [2], [Address-range protection configured by the boot chain], [No, bypassed through the flash controller and reconfigurable by privileged code], [Yes], [Yes],
+      [3], [Protection of the write path that the application cannot release], [Yes], [Yes], [Yes],
+    )
+  ],
+  caption: [Comparison of the considered levels of write protection.],
+) <tab-adr-write-protection>
+
+- Option 1 prevents the replacement of the boot stage that @adr-boot-stage-slots relies on.
+- Option 2 does not protect the flash reliably. The #gls("mpu", first: false) only checks accesses of the processor against their address. Flash pages are erased, and on some devices also programmed, by passing the target page to registers of the flash controller, so the #gls("mpu", first: false) never sees which page is affected. The flash controller cannot be blocked completely either, since the application needs it to write updates into the passive slot. In addition, privileged application code can reconfigure the #gls("mpu", first: false).
+
+Only protection of the write path protects the boot chain while leaving the passive slot writable. The architecture therefore requires that the selector, the active slot and the swap request are protected against writes by the application on every boot before the application runs and that the application cannot release the protection. It must be applicable at page granularity, since it has to follow whichever slot is active. The architecture does not prescribe a mechanism. Two common ones meet the requirement:
+
+- *Flash controller lock until reset.* The active stage locks the regions in the flash controller. Only a reset clears the lock, after which the active stage sets it again before the application runs.
+- *TrustZone isolation.* The secure firmware assigns the regions and the flash controller to the secure state when it starts, so the non-secure application can write to the passive slot only through a service of the secure state. The protection is then enforced by the secure firmware, which must only accept writes to the passive slot. On devices that offer both mechanisms, the active stage additionally sets the flash controller lock before it hands over, so that not even the secure firmware can write to the boot chain.
+
+The mechanism used by the #gls("poc", first: false) is chosen together with its platform in the construction chapter.
+
+=== Consequences
+- Good: the architecture is not tied to a specific mechanism and carries over to any device that meets the requirement.
+- Bad: devices that only offer persistent write protection in option bytes or only coarse sector granularity and no TrustZone cannot be supported.
+- Bad: on devices with TrustZone but no flash controller lock, the integrity of the boot chain after handover also depends on the secure firmware.
+
+#adr([Combination of signatures], <adr-signature-combination>)
+=== Context and problem statement
+A signature scheme may turn out to be weak during the service life of a device. The architecture can answer this in two ways: by migration, where a new root is adopted under a trusted root (@prop-root-transition) and the weakened one is revoked (@prop-revocation), or by combining signatures so that a single broken scheme does not suffice for a forgery. Migration is available in any case. But migration covers a weakness only if the weakness becomes known and the device is migrated before the weakness can be exploited in practice. The question of this ADR is whether signatures are additionally combined, so that a break exploited before its disclosure is covered as well.
+
+=== Considered options
++ *A single signature per image.* Every image and every instruction that adopts or revokes a verification root carries a signature, which is accepted if it is valid under any trusted root. A single valid signature suffices.
++ *Classical and post-quantum signature combined*, as recommended by #gls("bsi", first: false) @bsi-tr-02102-1. Every image and every instruction that adopts or revokes a verification root carries a classical and a post-quantum signature and both have to be valid.
++ *Two post-quantum signatures required.* Every image and every instruction that adopts or revokes a verification root carries signatures under two different post-quantum schemes and both have to be valid.
++ *A single designated root for the boot chain*, while applications may be signed under any trusted root. Only this root may sign new boot stage generations and authorise the adoption or revocation of a verification root.
+
+=== Decision outcome
+#figure(
+  text(size: 8.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (auto, 1.3fr, 1fr, 1fr, 1fr, 1fr),
+      inset: 4.5pt,
+      align: left,
+      table.header(
+        [*No.*],
+        [*Option*],
+        [*Undisclosed break of one scheme*],
+        [*Undisclosed break of the hash function*],
+        [*Cost on the device*],
+        [*Cost on the signer*],
+      ),
+      [1], [Single signature, every root authorises], [Not covered], [Not covered], [One verifier, one verification], [One key infrastructure per scheme],
+      [2], [Classical and post-quantum combined], [Covered only while the classical scheme holds], [Not covered], [Two verifiers, two verifications], [Classical and post-quantum key infrastructure],
+      [3], [Two post-quantum signatures], [Covered], [Not covered], [Two verifiers, two verifications], [Two post-quantum key infrastructures in parallel],
+      [4], [Single designated root for the boot chain], [Covered only for boot stage images and root changes and only if the broken scheme is not that of the designated root], [Not covered], [One verifier, designation stored on the device], [Two roles per root, migration of the designation],
+    )
+  ],
+  caption: [Comparison of the considered signature combinations.],
+) <tab-adr-signature-combination>
+
+- Option 2 depends on a classical signature, which, following the #gls("nsa", first: false) advisory of December 2026 to accelerate the transition, cannot be trusted over the service life of a device. Once the classical scheme falls, option 2 offers the same protection as option 1 at a higher cost on the device and the signer.
+- Option 3 covers an undisclosed break of one post-quantum scheme, but not a break of the hash function, since both signatures cover the same digest. Each root then consists of two schemes, so the device holds two verifiers and verifies twice on every boot. During a migration, the old and the new root are trusted at the same time and the signer operates up to four key infrastructures in parallel.
+- Option 4 only protects boot stage images and root changes and only as long as the scheme of the designated root holds. A forged application still runs, controls the update channel and can withhold the migration. So it adds complexity for little gain.
+
+*Option 1 is therefore chosen*: images and instructions that adopt or revoke a root carry a single signature and every trusted root may authorise them. The risk of a weak post-quantum scheme is answered by crypto agility rather than by combination, for the following reasons:
+
+- *Simplicity.* The signer operates one key infrastructure per scheme and the device verifies one signature per image.
+- *Limited gain of a combination.* No option covers an undisclosed break of the hash function. A combination therefore buys only partial protection against undisclosed breaks, at the cost of a second signature and verification per image (@prop-bounded-cost).
+- *Agility is needed anyway.* Disclosed breaks and a break of the hash function can only be answered by migration (@prop-replaceable-crypto). A combination would come on top of crypto agility, not replace it.
+- *Pace of the field.* Discoveries affecting cryptographic systems are accelerating. The #gls("nsa", first: false) advisory of December 2026 cited discoveries that frontier AI companies had disclosed to the U.S. government @nsa-pqc-press-release. In the same weeks, a quantum algorithm against the lattice problems underlying #gls("ml-dsa", first: false) was published @anthropic-galactic-lattice. A combination chosen today rests on assumptions that may not hold over the service life of a device, so it offers no lasting protection either. What decides is how fast a device can be migrated. A single signature per image keeps the migration as simple as possible.
+
+This accepts the risk of a break that is exploited before it becomes known, in exchange for a considerably simpler architecture and signing process. No option removes this risk completely, since none covers a break of the hash function. The architecture therefore does not rely on a fixed combination but on migrating quickly once a weakness is disclosed. The manufacturer has to migrate its devices as soon as possible after a disclosure.
+
+=== Consequences
+- Good: a single key infrastructure per scheme on the signer side and a single verification per image on the device.
+- Good: all roots are equal, so the device stores no roles and no designation that would itself have to be migrated.
+- Bad: a break of any trusted scheme or of the hash function that is exploited before its disclosure is not covered.
+- Bad: a device that is not migrated in time stays exposed until its migration, as with any other disclosed vulnerability.
+- Bad: a device that already executed a forged image cannot be assumed recoverable in the field, since that image controls the update channel and can withhold the migration.
+
+#adr([Bootable application during a boot stage update], <adr-bridge-application>)
+=== Context and problem statement
+A new generation of #gls("mcuboot", first: false) may no longer contain the verifier of the old root, for example to save flash in the boot slot (@prop-bounded-cost) or to remove the code of a weakened scheme. During a boot stage update, the installed application has to boot under the active generation before the swap and under the new generation after the swap. If the new generation does not confirm a successful boot, the selector falls back to the previous generation, which has to boot the application as well (@prop-safe-transition). Only after confirmation is the security version raised, so the previous generation can no longer run (@prop-revocation). The question is how the installed application stays bootable under both generations during this window.
+
+=== Considered options
++ *Boot stage first, old verifier kept.* Each new generation keeps the verifiers of all roots that are still trusted. The installed application, signed under the old root, boots under both generations. It is re-signed under the new root only after the new generation has confirmed.
++ *Bridge application signed under both roots.* The application image that brings the boot stage update carries one signature under the old root and one under the new root. Each generation accepts the image if the signature under a root it trusts is valid and ignores the other one.
++ *Boot stage and application updated together.* The new generation and an application signed only under the new root are installed in one step.
+
+=== Decision outcome
+#figure(
+  text(size: 8.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (auto, 1.2fr, 1fr, 1fr, 1fr, 1fr),
+      inset: 4.5pt,
+      align: left,
+      table.header(
+        [*No.*],
+        [*Option*],
+        [*Fallback to the previous generation (@prop-safe-transition)*],
+        [*New generation may drop the old verifier*],
+        [*Cost on the device*],
+        [*Cost on the signer*],
+      ),
+      [1], [Boot stage first, old verifier kept], [Met], [No], [Old verifier in every generation until the old root is revoked], [One signature per image],
+      [2], [Bridge application signed under both roots], [Met], [Yes], [Image format with more than one signature], [Bridge image signed under two roots],
+      [3], [Boot stage and application updated together], [Violated, the previous generation cannot boot the new application], [Yes], [Old generation keeps an image it cannot verify, new generation installs it after the switch], [One signature per image],
+    )
+  ],
+  caption: [Comparison of the considered ways to keep the application bootable during a boot stage update.],
+) <tab-adr-bridge-application>
+
+- Option 1 binds every new generation to the verifier of the old root until that root is revoked. The boot slot has to hold both verifiers and the old one stays in the boot chain, although the migration exists to replace it.
+- Option 3 leaves the previous generation without a bootable application if the new generation does not confirm, which violates @prop-safe-transition.
+
+*Option 2 is therefore chosen*: The application that brings a boot stage update is therefore signed under the old and the new root. The two signatures are alternatives: each generation verifies only the signature under a root it trusts. This is a migration measure, not a security measure. Unlike the combinations rejected in @adr-signature-combination, no boot requires two valid signatures, so the decision there that a single valid signature suffices still holds. The bridge image is only as strong as the weaker of the two roots, which is acceptable because the old root is still trusted during the window anyway. Once the new generation has confirmed, later application images carry a single signature under the new root again.
+
+=== Consequences
+- Good: a new generation only needs the verifiers of the roots it trusts, which keeps the boot slot small (@prop-bounded-cost).
+- Good: the fallback to the previous generation always finds a bootable application (@prop-safe-transition).
+- Bad: the signer signs the bridge image under two roots and the image format has to carry more than one signature.
+- Bad: a boot stage update is always delivered together with a bridge application.
+
+== Architecture Review
+An architectural review of the high-level architecture defined in this chapter was done with several experts in the field of embedded systems. The feedback received was mostly positive. There were some inputs which were taken into consideration for the final architecture.
 
 #text(fill: rgb("#cc0000"), size: 24pt)[ToDo!!]
 
-
+= Resulting Architecture
+== System Overview
+#text(fill: rgb("#cc0000"), size: 24pt)[ToDo!!]

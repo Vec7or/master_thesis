@@ -111,6 +111,18 @@
     return it
   }
 
+  // Properties of the boot architecture (see `property` in the prestudy): render as "P<n>".
+  // Architecture decision records (see `adr` in the architecture chapter): render as "ADR-<n>".
+  if el.func() == metadata and type(el.value) == dictionary {
+    let kind = el.value.at("kind", default: none)
+    if kind == "property" {
+      return link(el.location(), [P#counter("property").at(el.location()).first()])
+    }
+    if kind == "adr" {
+      return link(el.location(), [ADR-#counter("adr").at(el.location()).first()])
+    }
+  }
+
   if it.citation.supplement == none {
     return it
   }

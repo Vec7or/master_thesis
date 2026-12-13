@@ -30,7 +30,7 @@
 ==== Decisions
 -
 ==== Questions
-- What is the timeline of the project, and when are the deadlines?
+- What is the timeline of the project and when are the deadlines?
   - 21.06.2026 for the final report would be a good target, but we can also adjust this if necessary
 - How often should we meet for project updates?
   - We can meet every 2 weeks for project updates, but we can also adjust this if necessary
