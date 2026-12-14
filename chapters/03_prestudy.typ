@@ -24,7 +24,17 @@ Independent of which schemes the backend offers, upstream #gls("mcuboot", first:
 Outside the upstream project, parts of the problem are solved in ways that do not transfer. The Renesas RA vendor port of #gls("mcuboot", first: false) documents verification with ML-DSA-44, ML-DSA-65 and ML-DSA-87 over Mbed TLS @renesas-fsp-mcuboot. The parameter coverage thus exceeds what the upstream backend offers, but the support is maintained in a vendor-specific #gls("sdk", first: true) rather than upstream and does not carry over to other platforms. The competing bootloader wolfBoot supports #gls("ml-dsa", first: false), #gls("lms", first: false)/#gls("hss", first: true) and #gls("xmss", first: true), as well as a hybrid mode in which a classical and a post-quantum signature are verified sequentially @wolfboot-pq-docs, with published verification figures for a Cortex-M7 class device @wolfboot-imx95. That hybrid mode is instructive, because it demonstrates the limitation this work targets: it fixes both algorithms at manufacturing time and therefore hardens a device against the arrival of quantum computers only if the correct pair was chosen before shipping. It does not allow the verification root of an already deployed device to be migrated.
 
 == Published cost measurements
-The cost of post-quantum signatures on constrained hardware is likewise partly known. Algorithm-level benchmarks for #gls("ml-dsa", first: false) exist for the Cortex-M33 class @riou-mldsa-benchmarking. Additionally a short paper reports secure boot measurements showing that software-only ML-DSA-87 verification is over 10 times slower than hardware-accelerated #gls("ecdsa", first: true) @ricardini-pq-secure-boot, and the effect of post-quantum signatures on #gls("suit", first: true) based updates for constrained devices was examined on a different operating system and update stack as early as 2021 @banegas-pq-suit.
+The cost of post-quantum signatures on constrained hardware is likewise partly known. Algorithm-level benchmarks for #gls("ml-dsa", first: false) exist for the Cortex-M33 class @riou-mldsa-benchmarking. Additionally a short paper reports secure boot measurements showing that software-only ML-DSA-87 verification is over 10 times slower than hardware-accelerated #gls("ecdsa", first: true) @ricardini-pq-secure-boot. The effect of post-quantum signatures on #gls("suit", first: true) based updates for constrained devices was examined on a different operating system and update stack as early as 2021 @banegas-pq-suit.
+
+== Root migration in other systems
+#text(fill: rgb("#cc0000"))[ToDo: prior art on adopting and revoking verification roots outside constrained bootloaders and why it does or does not transfer to a constrained device. Candidates:
+- UEFI Secure Boot: db/dbx signature databases, revocation via dbx updates
+- Android Verified Boot: rollback indexes in tamper-evident storage
+- TUF / Uptane: root metadata rotation, new root signed by the old root threshold
+- RFC 7696: guidelines for cryptographic algorithm agility
+- NIST guidance on crypto agility
+- ideally a few peer-reviewed papers on secure boot or crypto agility
+]
 
 == Resulting gap
 Two things have been identified that are missing. First, a measurement of these costs inside the MCUboot boot path itself, covering the flash footprint of the verification code as well as the RAM consumption of the full image validation routine. Second, an architecture that keeps the verification root migratable after deployment.

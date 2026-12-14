@@ -11,39 +11,35 @@
 = Protocols
 == Meeting Protocols
 
-=== Meeting 20.02.2026
+=== Meeting 15.12.2026
 #table(
   columns: (auto, auto, auto),
   inset: 10pt,
   align: horizon,
   table.header([*Date*], [*Time*], [*Duration*]),
-  "20.02.2026", "15:00", "1h",
+  "15.12.2026", "15:30", "1h",
 )
 
 ==== Attendees
 - Carlo Kirchmeier
 - Prof. Dr. Daniel P. Politze
 ==== Agenda Items
-- Feedback on previous project work
-- Start of Project
-- Discussion of initial project plan
+- Status of Project
+- Architecture Review
 ==== Decisions
--
+- Properties of the architecture need to be argued and justified better
+  - The thinking process during their derivation needs to be documented more clearly
+  - Are there optional properties that could also not be included?
+  - A systematic approach needs to be visible
 ==== Questions
-- What is the timeline of the project and when are the deadlines?
-  - 21.06.2026 for the final report would be a good target, but we can also adjust this if necessary
-- How often should we meet for project updates?
-  - We can meet every 2 weeks for project updates, but we can also adjust this if necessary
-  - Calendar series for every 2 weeks starting from 20.02.2026 at 15:00 will be created
+- 
 ==== Open Issues
 #table(
   columns: (auto, auto),
   inset: 10pt,
   align: horizon,
   table.header([*Issue*], [*Responsible*]),
-  "Carlo Kirchmeier", "Create a poll for a mid project presentation meeting end of April or beginning of May",
-  "Carlo Kirchmeier", "Set up a recurring series for regular meetings every 2 weeks on Friday at 15:00",
-  "Carlo Kirchmeier", "Revise task and project plan based on the discussion and feedback",
+  "Carlo Kirchmeier", "Contact Andreas Breitenmoser and Dani Tschudi for an architecture review (30min Feedback)",
 )
 ==== Next Meeting
 #table(
@@ -51,7 +47,7 @@
   inset: 10pt,
   align: horizon,
   table.header([*Date*], [*Time*]),
-  "06.03.2026", "15:00",
+  "19.01.2026", "11:00",
 )
 
 = Glossary

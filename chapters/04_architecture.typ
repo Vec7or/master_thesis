@@ -262,4 +262,33 @@ An architectural review of the high-level architecture defined in this chapter w
 
 = Resulting Architecture
 == System Overview
-#text(fill: rgb("#cc0000"), size: 24pt)[ToDo!!]
+The decisions above combine into a boot chain with a single fixed component. @fig-boot-chain shows its components and how trust passes between them. The selector starts the active #gls("mcuboot", first: false) generation without verifying it, since it contains no cryptography (@adr-boot-stage-slots). The active generation verifies the application on every boot, but verifies its own successor only once, when the successor is installed. After that, the successor is protected by the write protection (@adr-write-protection). Each generation brings its own verifiers, roots and hash function (@adr-roots-in-boot-stage). The only value outside the flash is the security version in protected storage.
+
+#figure(
+  arch-fig.boot-chain,
+  caption: [Boot chain and chain of trust. Double arrows denote signature verification, dashed arrows a swap or an access to protected storage.],
+) <fig-boot-chain>
+
+
+@fig-flash-layout lists the flash regions, who writes each of them and how they are protected. Only the selector, the active boot slot and the boot state are write-protected. All other regions may be written by the application, since everything in them is verified before it is activated or started.
+
+#figure(
+  arch-fig.flash-layout,
+  kind: image,
+  caption: [Flash regions of the boot chain, coloured as in @fig-boot-chain. The order and sizes of the regions of the #gls("poc", first: false) follow in the construction chapter.],
+) <fig-flash-layout>
+
+The selector itself is a small state machine (@fig-selector-states). It reads the swap flag and the test flag from the boot state and never verifies anything. Swap and revert can be interrupted by a power loss at any point and are resumed on the next boot (@prop-safe-transition). A new generation that does not confirm itself is reverted on the next reset.
+
+#figure(
+  arch-fig.selector-states,
+  caption: [States of the selector. All transitions are triggered by a reset.],
+) <fig-selector-states>
+
+@fig-migration-sequence shows a complete migration from the roots of #gls("mcuboot", first: false) generation N to those of generation N+1. First the bridge application is installed as an ordinary application update under generation N (@adr-bridge-application). It then downloads generation N+1, which generation N verifies and activates. Generation N+1 verifies the bridge application through its second signature and confirms itself only if this succeeds. From then on, images are signed under the new root only. An application update follows the same pattern as phase 1, with #gls("mcuboot", first: false) instead of the selector carrying out the swap and the revert.
+
+#figure(
+  arch-fig.migration-sequence,
+  caption: [Migration from the roots of generation N to those of generation N+1, coloured as in @fig-boot-chain. Dashed arrows denote accesses to protected storage.],
+) <fig-migration-sequence>
+

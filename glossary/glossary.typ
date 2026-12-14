@@ -51,6 +51,12 @@
     description: [Volatile working memory. For signature verification the relevant figure is the high-water mark of stack and heap reached during the operation.],
   ),
   (
+    key: "otp",
+    short: "OTP",
+    long: "One-Time Programmable memory",
+    description: [Non-volatile memory whose bits can be programmed once and never reset, used on microcontrollers for values that must only ever increase, such as a security version.],
+  ),
+  (
     key: "mpu",
     short: "MPU",
     long: "Memory Protection Unit",
