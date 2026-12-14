@@ -1,4 +1,4 @@
-#import "../dependencies/glossarium-0.5.10/glossarium.typ": gls, glspl
+#import "@preview/glossarium:0.5.10": gls, glspl
 
 // A property P<n> of the boot architecture. The label makes it referenceable: @prop-... renders as "P<n>".
 #let property(title, label) = [#counter("property").step()#metadata((kind: "property"))#label *P#context counter("property").display() --- #title.*]

@@ -1,4 +1,4 @@
-#import "../dependencies/glossarium-0.5.10/glossarium.typ": gls, glspl
+#import "@preview/glossarium:0.5.10": gls, glspl
 
 = Overview
 
@@ -37,7 +37,7 @@ The following artifacts are produced:
 - A post-quantum signature integration for #gls("mcuboot", first: false) in upstreamable form, together with an extension of its `imgtool` signing tool.
 - Comparison of flash and #gls("ram", first: false) consumption as well as signature verification time between the selected post-quantum schemes and the classical baseline on representative Cortex-M classes, with a reproducible measurement setup.
 
-#import "../dependencies/timeliney-0.4.0/timeliney.typ"
+#import "@preview/timeliney:0.4.0"
 = Time Schedule
 == Overview
 #timeliney.timeline(

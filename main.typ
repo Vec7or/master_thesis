@@ -1,5 +1,5 @@
-#import "dependencies/arkheion-0.1.2/template.typ": arkheion, arkheion-appendices
-#import "dependencies/glossarium-0.5.10/glossarium.typ": gls, glspl, make-glossary, print-glossary, register-glossary
+#import "@preview/arkheion:0.1.2": arkheion, arkheion-appendices
+#import "@preview/glossarium:0.5.10": gls, glspl, make-glossary, print-glossary, register-glossary
 #import "glossary/glossary.typ": glossary-entry-list
 
 /* ============================== CHAPTER CODE ============================== */

@@ -1,4 +1,4 @@
-#import "../dependencies/glossarium-0.5.10/glossarium.typ": gls, glspl
+#import "@preview/glossarium:0.5.10": gls, glspl
 #let glossary-entry-list = (
   (
     key: "poc",

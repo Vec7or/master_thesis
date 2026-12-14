@@ -1,4 +1,5 @@
-#import "../dependencies/glossarium-0.5.10/glossarium.typ": gls, glspl
+#import "@preview/glossarium:0.5.10": gls, glspl
+#import "04_architecture_figures.typ" as arch-fig
 
 // Architecture decision record heading, numbered automatically. Reference it with @<label> to get "ADR-<n>".
 #let adr(title, label) = [#counter("adr").step()#context [== ADR-#counter("adr").display(): #title]#metadata((kind: "adr"))#label]
@@ -57,7 +58,7 @@ The only fixed code is a selector executed directly after reset. It contains no 
 + The active stage verifies the passive slot under a trusted root (@prop-root-transition) and checks its security version against the protected storage (@prop-revocation).
 + It requests the swap and resets immediately, without starting the application, so that the passive slot cannot be modified between verification and swap (@prop-safe-transition).
 + The selector swaps the slots or switches the active bank on hardware that supports this.
-+ The new stage has to confirm a successful boot. Until then the selector reverts to the previous stage if the new one fails, for example on a watchdog reset. Only after confirmation is the security version raised, so the previous stage cannot run again (@prop-revocation).
++ The new stage boots in test mode with the watchdog running. It verifies the application and only if this succeeds clears the test flag in the boot state and raises the security version, so the previous stage cannot run again (@prop-revocation). It then starts the application, which already ran before the update and is therefore known to work. If the new stage does not confirm itself, for example because the watchdog resets the device, the selector finds the test flag still set on the next boot and reverts to the previous stage.
 
 The trust in each generation is thus established once, at installation, by its predecessor and preserved afterwards by the write protection. No fixed component needs to verify anything.
 
@@ -216,7 +217,7 @@ A new generation of #gls("mcuboot", first: false) may no longer contain the veri
 
 === Considered options
 + *Boot stage first, old verifier kept.* Each new generation keeps the verifiers of all roots that are still trusted. The installed application, signed under the old root, boots under both generations. It is re-signed under the new root only after the new generation has confirmed.
-+ *Bridge application signed under both roots.* The application image that brings the boot stage update carries one signature under the old root and one under the new root. Each generation accepts the image if the signature under a root it trusts is valid and ignores the other one.
++ *Bridge application signed under both roots.* The application image that brings the boot stage update carries one signature under the old root and one under the new root. Each generation accepts the image if the signature under a root it trusts is valid and ignores the other one. If the new generation also replaces the hash function, the image carries a digest under each hash function and each signature covers the digest of its own generation.
 + *Boot stage and application updated together.* The new generation and an application signed only under the new root are installed in one step.
 
 === Decision outcome
@@ -236,7 +237,7 @@ A new generation of #gls("mcuboot", first: false) may no longer contain the veri
         [*Cost on the signer*],
       ),
       [1], [Boot stage first, old verifier kept], [Met], [No], [Old verifier in every generation until the old root is revoked], [One signature per image],
-      [2], [Bridge application signed under both roots], [Met], [Yes], [Image format with more than one signature], [Bridge image signed under two roots],
+      [2], [Bridge application signed under both roots], [Met], [Yes], [Image format with more than one signature and, after a hash change, more than one digest], [Bridge image signed under two roots],
       [3], [Boot stage and application updated together], [Violated, the previous generation cannot boot the new application], [Yes], [Old generation keeps an image it cannot verify, new generation installs it after the switch], [One signature per image],
     )
   ],
@@ -246,12 +247,12 @@ A new generation of #gls("mcuboot", first: false) may no longer contain the veri
 - Option 1 binds every new generation to the verifier of the old root until that root is revoked. The boot slot has to hold both verifiers and the old one stays in the boot chain, although the migration exists to replace it.
 - Option 3 leaves the previous generation without a bootable application if the new generation does not confirm, which violates @prop-safe-transition.
 
-*Option 2 is therefore chosen*: the application that brings a boot stage update is signed under the old and the new root. The two signatures are alternatives: each generation verifies only the signature under a root it trusts. This is a migration measure, not a security measure. Unlike the combinations rejected in @adr-signature-combination, no boot requires two valid signatures, so the decision there that a single valid signature suffices still holds. The bridge image is only as strong as the weaker of the two roots, which is acceptable because the old root is still trusted during the window anyway. Once the new generation has confirmed, later application images carry a single signature under the new root again.
+*Option 2 is therefore chosen*: the application that brings a boot stage update is signed under the old and the new root. The two signatures are alternatives: each generation verifies only the signature under a root it trusts. If the hash function changes with the new generation, the bridge image also carries one digest per hash function, so that each generation can compute and check the digest its own signature covers. This is a migration measure, not a security measure. Unlike the combinations rejected in @adr-signature-combination, no boot requires two valid signatures, so the decision there that a single valid signature suffices still holds. The bridge image is only as strong as the weaker of the two roots, which is acceptable because the old root is still trusted during the window anyway. Once the new generation has confirmed, later application images carry a single signature under the new root again.
 
 === Consequences
 - Good: a new generation only needs the verifiers of the roots it trusts, which keeps the boot slot small (@prop-bounded-cost).
 - Good: the fallback to the previous generation always finds a bootable application (@prop-safe-transition).
-- Bad: the signer signs the bridge image under two roots and the image format has to carry more than one signature.
+- Bad: the signer signs the bridge image under two roots. The image format has to carry more than one signature and, if the hash function changes, more than one digest.
 - Bad: a boot stage update is always delivered together with a bridge application.
 
 == Architecture Review

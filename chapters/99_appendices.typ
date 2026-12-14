@@ -1,5 +1,5 @@
 #import "../glossary/glossary.typ": glossary-entry-list
-#import "../dependencies/glossarium-0.5.10/glossarium.typ": gls, glspl, print-glossary
+#import "@preview/glossarium:0.5.10": gls, glspl, print-glossary
 
 // = Usage rights
 // The same usage rights as for the first project work apply (see below).
