@@ -11,7 +11,7 @@ This chapter derives an architecture for the #gls("poc", first: false) based on 
 
 #adr([Boot stage in two slots behind a cryptography-free selector], <adr-boot-stage-slots>)
 === Context and problem statement
-Every cryptographic primitive the boot chain depends on, including the hash function and any primitive in the code that runs first after reset, has to be replaceable in the field (@prop-replaceable-crypto). Every replacement has to be power-fail safe, activate exactly the verified code and fall back if the new code does not work (@prop-safe-transition). The question is how the boot chain is laid out so that #gls("mcuboot", first: false) itself, which holds the verifiers, can be replaced.
+Every cryptographic primitive the boot chain depends on, including the hash function and any primitive in the code that runs first after reset, has to be replaceable in the field (@prop-replaceable-crypto). Every replacement has to be power-fail safe, activate exactly the verified code and fall back if the new code does not work (@prop-safe-transition). The question is how the boot chain is laid out so that #gls("mcuboot", first: false) itself, which holds the verifier, can be replaced.
 
 === Considered options
 + *Single #gls("mcuboot", first: false), permanently locked.* #gls("mcuboot", first: false) is installed once and write-protected permanently at commissioning.
@@ -75,7 +75,7 @@ The boot chain has to hold several verification roots (@prop-multiple-roots), ad
 
 === Considered options
 + *Roots in protected storage, changed by signed instructions.* The boot stage reads the trusted roots from protected storage. A new root is adopted by an instruction signed under a trusted root and a root is revoked by recording it in protected storage.
-+ *Roots built into the boot stage image.* Each generation of #gls("mcuboot", first: false) contains the roots it trusts together with their verifiers. A new root is adopted by installing a generation that contains it, which its predecessor verifies (@adr-boot-stage-slots). A root is revoked by installing a generation without it and raising the security version.
++ *Roots built into the boot stage image.* Each generation of #gls("mcuboot", first: false) contains the root it trusts together with its verifier. A new root is adopted by installing a generation that contains it, which its predecessor verifies (@adr-boot-stage-slots). A root is revoked by installing a generation without it and raising the security version.
 
 === Decision outcome
 #figure(
@@ -101,10 +101,10 @@ The boot chain has to hold several verification roots (@prop-multiple-roots), ad
 
 - Option 1 adds a second way of changing the trusted roots next to the boot stage update, with its own signed format, parser and protected storage. A root of a new scheme still needs a boot stage update, since its verifier is code. Protected storage is scarce and every root and revocation record consumes part of it (@prop-bounded-cost).
 
-*Option 2 is therefore chosen*: the trusted roots are part of each #gls("mcuboot", first: false) generation. Adopting or revoking a root is a boot stage update as defined in @adr-boot-stage-slots. Revocation becomes irreversible through the security version in protected storage: once a generation without the revoked root has confirmed, no generation that still trusts it can run again (@prop-revocation). Application images signed under a root that the active generation no longer contains are rejected.
+*Option 2 is therefore chosen*: the trusted root is part of each #gls("mcuboot", first: false) generation. Adopting or revoking a root is a boot stage update as defined in @adr-boot-stage-slots. Revocation becomes irreversible through the security version in protected storage: once a generation without the revoked root has confirmed, no generation that still trusts it can run again (@prop-revocation). Application images signed under any root other than that of the active generation are rejected.
 
 === Consequences
-- Good: verifiers, roots and the hash function are all replaced by one mechanism, the boot stage update.
+- Good: the verifier, the root and the hash function are all replaced by one mechanism, the boot stage update.
 - Good: protected storage only has to hold the security version.
 - Bad: every root change requires a boot stage update, even if only a key is replaced and the scheme stays the same.
 - Bad: if the security version is stored in fuses, their number bounds the number of boot stage generations over the service life (@prop-bounded-cost).
@@ -217,7 +217,7 @@ A new generation of #gls("mcuboot", first: false) may no longer contain the veri
 
 === Considered options
 + *Boot stage first, old verifier kept.* Each new generation keeps the verifiers of all roots that are still trusted. The installed application, signed under the old root, boots under both generations. It is re-signed under the new root only after the new generation has confirmed.
-+ *Bridge application signed under both roots.* The application image that brings the boot stage update carries one signature under the old root and one under the new root. Each generation accepts the image if the signature under a root it trusts is valid and ignores the other one. If the new generation also replaces the hash function, the image carries a digest under each hash function and each signature covers the digest of its own generation.
++ *Bridge application signed under both roots.* The application image that brings the boot stage update carries one signature under the old root and one under the new root. Each generation accepts the image if the signature under the root it trusts is valid and ignores the other one. If the new generation also replaces the hash function, the image carries a digest under each hash function and each signature covers the digest of its own generation.
 + *Boot stage and application updated together.* The new generation and an application signed only under the new root are installed in one step.
 
 === Decision outcome
@@ -247,10 +247,10 @@ A new generation of #gls("mcuboot", first: false) may no longer contain the veri
 - Option 1 binds every new generation to the verifier of the old root until that root is revoked. The boot slot has to hold both verifiers and the old one stays in the boot chain, although the migration exists to replace it.
 - Option 3 leaves the previous generation without a bootable application if the new generation does not confirm, which violates @prop-safe-transition.
 
-*Option 2 is therefore chosen*: the application that brings a boot stage update is signed under the old and the new root. The two signatures are alternatives: each generation verifies only the signature under a root it trusts. If the hash function changes with the new generation, the bridge image also carries one digest per hash function, so that each generation can compute and check the digest its own signature covers. This is a migration measure, not a security measure. Unlike the combinations rejected in @adr-signature-combination, no boot requires two valid signatures, so the decision there that a single valid signature suffices still holds. The bridge image is only as strong as the weaker of the two roots, which is acceptable because the old root is still trusted during the window anyway. Once the new generation has confirmed, later application images carry a single signature under the new root again.
+*Option 2 is therefore chosen*: the application that brings a boot stage update is signed under the old and the new root. The two signatures are alternatives: each generation verifies only the signature under the root it trusts. If the hash function changes with the new generation, the bridge image also carries one digest per hash function, so that each generation can compute and check the digest its own signature covers. This is a migration measure, not a security measure. Unlike the combinations rejected in @adr-signature-combination, no boot requires two valid signatures, so the decision there that a single valid signature suffices still holds. The bridge image is only as strong as the weaker of the two roots, which is acceptable because the old root is still trusted during the window anyway. Once the new generation has confirmed, later application images carry a single signature under the new root again.
 
 === Consequences
-- Good: a new generation only needs the verifiers of the roots it trusts, which keeps the boot slot small (@prop-bounded-cost).
+- Good: a new generation only needs the verifier of the root it trusts, which keeps the boot slot small (@prop-bounded-cost).
 - Good: the fallback to the previous generation always finds a bootable application (@prop-safe-transition).
 - Bad: the signer signs the bridge image under two roots. The image format has to carry more than one signature and, if the hash function changes, more than one digest.
 - Bad: a boot stage update is always delivered together with a bridge application.
@@ -262,4 +262,33 @@ An architectural review of the high-level architecture defined in this chapter w
 
 = Resulting Architecture
 == System Overview
-#text(fill: rgb("#cc0000"), size: 24pt)[ToDo!!]
+The decisions above combine into a boot chain with a single fixed component. @fig-boot-chain shows its components and how trust passes between them. The selector starts the active #gls("mcuboot", first: false) generation without verifying it, since it contains no cryptography (@adr-boot-stage-slots). The active generation verifies the application on every boot. It verifies a new generation in the passive slot each time the application requests a boot stage update and rejects it if the verification fails. A generation is therefore only verified before the swap and never again once it is active. From then on, it is protected only by the write protection (@adr-write-protection). Each generation brings its own verifier, root and hash function (@adr-roots-in-boot-stage). The only value outside the flash is the security version in protected storage.
+
+#figure(
+  arch-fig.boot-chain,
+  caption: [Boot chain and chain of trust. Double arrows denote signature verification, dashed arrows a swap or an access to protected storage.],
+) <fig-boot-chain>
+
+
+@fig-flash-layout lists the flash regions, who writes each of them and how they are protected. Only the selector, the active boot slot and the boot state are write-protected. All other regions may be written by the application, since everything in them is verified before it is activated or started.
+
+#figure(
+  arch-fig.flash-layout,
+  kind: image,
+  caption: [Flash regions of the boot chain, coloured as in @fig-boot-chain. The order and sizes of the regions of the #gls("poc", first: false) follow in the construction chapter.],
+) <fig-flash-layout>
+
+The selector itself is a small state machine (@fig-selector-states). It reads the swap flag and the test flag from the boot state and never verifies anything. Swap and revert can be interrupted by a power loss at any point and are resumed on the next boot (@prop-safe-transition). A new generation that does not confirm itself is reverted on the next reset.
+
+#figure(
+  arch-fig.selector-states,
+  caption: [States of the selector. All transitions are triggered by a reset.],
+) <fig-selector-states>
+
+@fig-migration-sequence shows a complete migration from the root of #gls("mcuboot", first: false) generation N to that of generation N+1. First the bridge application is installed as an ordinary application update under generation N (@adr-bridge-application). It then downloads generation N+1, which generation N verifies and activates. Generation N+1 verifies the bridge application through the applications second signature and confirms itself only if this succeeds. From then on, images are signed under the new root only.
+
+#figure(
+  arch-fig.migration-sequence,
+  caption: [Migration from the root of generation N to that of generation N+1, coloured as in @fig-boot-chain. Dashed arrows denote accesses to protected storage.],
+) <fig-migration-sequence>
+
