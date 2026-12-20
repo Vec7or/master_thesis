@@ -7,7 +7,7 @@ The “Project Plan” chapter specifies the task, defines the schedule and plan
 
 == Task
 
-=== Initial situation
+=== Initial situation <sec-initial-situation>
 The lifetime of deployed #gls("ot", first: true) devices is often in the order of 10 to 15 years and sometimes longer @nist-sp800-82r3[p.~30] and the lifespan of an #gls("ot", first: false) system as a whole can exceed 20 years @nist-sp800-82r3[p.~37]. The published migration timelines fall inside that window: the British #gls("ncsc", first: true) expects organisations to have completed a discovery exercise and an initial migration plan by 2028 and the migration to #gls("pqc", first: true) itself by 2035, with the highest-priority activities completed by 2031 @ncsc-pqc-migration-timelines. #gls("nist", first: true) sets the same horizon for the United States, deprecating quantum-vulnerable public-key algorithms after 2030 and disallowing them after 2035 @nist-ir-8547. A device installed in 2026 is therefore commissioned before that deadline and will plausibly still be in operation in 2046, more than a decade after it. Hence the device must be able to migrate the cryptography it trusts while in operation.
 
 During this project, the urgency increased. In December 2026 the #gls("nsa", first: true) advised owners, operators and vendors of national security systems in the United States to immediately accelerate the transition to #gls("pqc", first: false). It cited discoveries that frontier AI companies had disclosed to the U.S. government as impacting the security of some cryptographic systems in use @nsa-pqc-press-release. Nine major technology companies publicly backed that guidance and called for the migration to be accelerated as soon as possible @pqc-joint-statement. In the same weeks, Anthropic published a quantum algorithm that solves the module lattice problems underlying ML-KEM and ML-DSA in quasi-polynomial time as the dimension grows. By the authors' own statement the algorithm is not practical for the standardised parameter sets @anthropic-galactic-lattice. Nevertheless this shows that not only the timeline is moving, but also the assumptions on which the replacement schemes rest. A device that migrates once, to whichever post-quantum scheme looks best at commissioning, may have to migrate again within its service life.
@@ -23,10 +23,10 @@ From this objective, the following three #glspl("rq", first: true) are derived:
 2. How can the properties identified in question 1 be realised in a secure boot architecture, given the current state of the art?
 3. What are the costs of post-quantum capable, crypto-agile secure boot for both the signature schemes and the agility mechanism itself?
 
-=== Project scope
+=== Project scope <sec-project-scope>
 The project covers the verification side of secure boot and firmware update on one representative platform and treats the signature schemes it migrates between as given.
 - *Platform*: #gls("zephyr-rtos", first: false) together with #gls("mcuboot", first: true) serves as the reference implementation of secure boot on constrained industrial devices. The architectural results are formulated so that they carry over to comparable bootloaders. The measurements, however, are specific to this platform.
-- *Signature verification*: this work focuses on signature verification in the boot chain and of the update image. Transport, manifest format and installation logic are taken as given.
+- *Signature verification*: this work focuses on signature verification in the boot chain and of the update image. Transport, manifest format and the installation logic of application images are taken as given.
 - *Cryptography*: the standardised post-quantum signature schemes are used as published and no cryptanalysis of them is performed, so that the analysis can concentrate on the migration mechanism rather than on the schemes themselves. Their security is not taken as permanent however. That any of them may have to be replaced during the service life of a device is part of the problem the architecture addresses. Which schemes are examined is a result of the prestudy.
 - *Cost model*: cost is expressed in flash, #gls("ram", first: true) and verification runtime, the metrics that can be measured reproducibly on the target hardware with the available toolchain.
 

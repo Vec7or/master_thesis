@@ -71,7 +71,7 @@ The trust in each generation is thus established once, at installation, by its p
 
 #adr([Verification roots in the boot stage image], <adr-roots-in-boot-stage>)
 === Context and problem statement
-The boot chain has to hold several verification roots (@prop-multiple-roots), adopt a new root only under a trusted one (@prop-root-transition) and revoke a root irreversibly (@prop-revocation). The question is where the trusted roots are kept and how they are adopted and revoked.
+The boot chain has to let the old and the new root overlap during a transition (@prop-root-overlap), adopt a new root only under a trusted one (@prop-root-transition) and revoke a root irreversibly (@prop-revocation). The question is where the trusted roots are kept and how they are adopted and revoked.
 
 === Considered options
 + *Roots in protected storage, changed by signed instructions.* The boot stage reads the trusted roots from protected storage. A new root is adopted by an instruction signed under a trusted root and a root is revoked by recording it in protected storage.
@@ -291,4 +291,18 @@ The selector itself is a small state machine (@fig-selector-states). It reads th
   arch-fig.migration-sequence,
   caption: [Migration from the root of generation N to that of generation N+1, coloured as in @fig-boot-chain. Dashed arrows denote accesses to protected storage.],
 ) <fig-migration-sequence>
+
+== Platform requirements <sec-platform-requirements>
+The architecture relies on two mechanisms it cannot provide itself. It therefore requires them from the platform:
+
+- *Write protection* (@adr-write-protection). The selector, the active boot slot and the boot state must be protected against writes by the application on every boot before the application runs. The protection must be applicable at page granularity and the application must not be able to release it. It realises @prop-boot-chain-integrity for everything the selector cannot verify.
+- *Protected storage* (@adr-roots-in-boot-stage). The security version must be kept in storage that the application cannot reset, such as one-time programmable fuses or a monotonic counter. It makes revocation irreversible (@prop-revocation). Its capacity bounds the number of boot stage generations over the service life (@prop-bounded-cost).
+
+== Accepted risks <sec-accepted-risks>
+The architecture accepts the following risks:
+
+- *Failure of the write protection.* The selector verifies nothing, so an attacker who bypasses the write protection can replace the active generation with code that skips verification (@adr-boot-stage-slots). The security of the boot chain therefore reduces to the write protection of the platform.
+- *Missing protected storage.* On a platform without storage that cannot be reset, the security version can only be kept in write-protected flash. Revocation then holds only as long as the write protection does.
+- *Break exploited before its disclosure* (FM2 in @tab-fmea). A break of a trusted scheme or of the hash function that is exploited before it becomes known is not covered (@adr-signature-combination).
+- *Devices that miss migrations.* A device that misses migrations over an extended period still trusts a root that may be broken by then, so an attacker can forge images it accepts. Such a device carries other unpatched vulnerabilities as well. On-site service can bring it back to a current root only as long as it has not been taken over. A device on which an attacker has already installed a forged boot stage may not be recoverable and has to be replaced.
 
