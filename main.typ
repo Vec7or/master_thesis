@@ -113,6 +113,7 @@
 
   // Properties of the boot architecture (see `property` in the prestudy): render as "P<n>".
   // Architecture decision records (see `adr` in the architecture chapter): render as "ADR-<n>".
+  // Failure modes (see `fm` in the prestudy): render as "FM<n>".
   if el.func() == metadata and type(el.value) == dictionary {
     let kind = el.value.at("kind", default: none)
     if kind == "property" {
@@ -120,6 +121,9 @@
     }
     if kind == "adr" {
       return link(el.location(), [ADR-#counter("adr").at(el.location()).first()])
+    }
+    if kind == "fm" {
+      return link(el.location(), [FM#counter("fm").at(el.location()).first()])
     }
   }
 

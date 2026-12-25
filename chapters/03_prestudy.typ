@@ -1,5 +1,7 @@
 #import "@preview/glossarium:0.5.10": gls, glspl
 
+// A failure mode FM<n> of the failure mode analysis. @fm-... renders as "FM<n>".
+#let fm(label) = [#counter("fm").step()#metadata((kind: "fm"))#label FM#context counter("fm").display()]
 // A property P<n> of the boot architecture. The label makes it referenceable: @prop-... renders as "P<n>".
 #let property(title, label) = [#counter("property").step()#metadata((kind: "property"))#label *P#context counter("property").display() --- #title.*]
 
@@ -137,7 +139,7 @@ The #gls("poc", first: false) implements #gls("lms", first: false), with #gls("h
 There are however also downsides to this approach. More concretely, there are three major drawbacks which are accepted and need to be taken into account during implementation:
 
 1. Statefulness: Reusing a one-time key index allows an attacker to combine two signatures into a forgery, so the signer has to guarantee that no index is ever used twice, including across backup restores and parallel signing hosts.
-2. Fixed capacity: The signature capacity is fixed at key generation, which is the main reason #gls("hss", first: false) is in scope at all.
+2. Fixed capacity: The signature capacity is fixed at key generation, which is the main reason #gls("hss", first: false) is in scope at all. A key that has used up its signatures forces a migration to a new verification root.
 3. Tooling reuse: Since tools like `imgtool` used for signing today don't have a notion of a one-time key index more adjustments need to be made than with algorithms bearing no such limitations.
 
 === #gls("ml-dsa", first: false)
@@ -146,9 +148,9 @@ ML-DSA-87 is selected as the second algorithm for four reasons:
 1. Stateless: It carries none of the signing-side constraints of #gls("lms", first: false) and shows what the architecture looks like without them. 
 2. Comparison available: It belongs to the post-quantum family for which published comparison figures exist @riou-mldsa-benchmarking @ricardini-pq-secure-boot, so the measurements of #gls("rq", first: false) 3 can be related to prior numbers.
 3. Lattice based: It belongs to a different family on a different hardness assumption, which is what makes the crypto-agility claim of this work demonstrable: a mechanism that can migrate between a stateful hash-based root and a stateless lattice root spans two distinct families of the portfolio.
-4. Parameter set: Of the two listed sets, Category 5 is the end of the range the boot path may be forced to accept after commissioning, so dimensioning against it covers Category 3 as well.
+4. Parameter set: ML-DSA-87 is the only parameter set the crypto backend of upstream #gls("mcuboot", first: false) offers @tf-psa-crypto. Of the two sets #gls("bsi", first: false) recommends, it is also the larger one, so a boot path dimensioned for it accommodates ML-DSA-65 as well.
 
-ML-DSA-87 sits at Category 5 while the selected #gls("lms", first: false) parameter set sits at the 128-bit level. The two are therefore not compared at equal security, but each at the end of the range it may be forced to. That asymmetry is itself a result of guidance that confines the lattice family to its upper categories while recommending every hash-based parameter set @bsi-tr-02102-1.
+ML-DSA-87 sits at Category 5 while the selected #gls("lms", first: false) parameter set sits at the 128-bit level. The two are therefore not compared at equal security. This asymmetry follows from the guidance, which confines the lattice family to its upper categories while recommending every hash-based parameter set @bsi-tr-02102-1.
 
 == Excluded schemes <sec-excluded-schemes>
 #gls("slh-dsa", first: false) is excluded despite having the strongest assumption argument in the portfolio. It is hash-based and stateless at once. Additionally, at Category 1 its SHA2 instantiation has the same footprint advantage as #gls("lms", first: false) and adds no primitive the boot path does not already contain. However it fails on size and verification time. Its smallest signature is 7856 bytes against 1452 for the selected #gls("lms", first: false) parameter set and it rises to 49856 bytes at the highest security level. This has to be held in flash per image slot and read on every boot. The verification is also substantially heavier, since the hypertree construction that removes the state also multiplies the number of hash invocations.
@@ -156,42 +158,139 @@ ML-DSA-87 sits at Category 5 while the selected #gls("lms", first: false) parame
 #gls("xmss", first: false) and #gls("xmss-mt", first: false) are excluded as redundant since both belong to the same stateful hash-based family as #gls("lms", first: false)/#gls("hss", first: false) and therefore share its operational constraints. #ref(<tab-scheme-comparison>) confirms this: with tree height and hash function matched, `XMSS-SHA2_10_256` needs the same single primitive as the #gls("lms", first: false) row and differs from it only by a signature about 1 KB larger, 2500 against 1452 bytes. The construction therefore does not change the picture. Benchmarking both would expand the evaluation matrix without testing a distinct cryptographic paradigm.
 
 = Properties of a crypto-agile boot architecture <sec-properties>
-This section answers #gls("rq", first: false) 1. It states the assumptions, analyses how a conventional secure boot chain fails when its verification root has to be migrated and derives from this the properties a crypto-agile boot architecture must provide. The properties serve as the specification for the architecture in #ref(<architecture>). The verification criteria for the #gls("poc", first: false) are derived from them in #ref(<requirements-verification>).
+This section answers #gls("rq", first: false) 1. It derives the properties a crypto-agile boot architecture must provide from how a conventional secure boot chain fails when its verification root has to be migrated. The properties serve as the specification for the architecture in #ref(<architecture>). The verification criteria for the #gls("poc", first: false) are derived from them in #ref(<requirements-verification>).
 
 == Assumptions
-The analysis follows the project scope (@sec-project-scope). It covers the verification side of secure boot, so the confidentiality of images and the update transport are not considered. In addition, side-channel and fault-injection attacks on the verifier are excluded. They concern the implementation rather than the architecture and evaluating them is not feasible within the time frame of the project.
+The analysis follows the project scope (@sec-project-scope). In addition, side-channel and fault-injection attacks on the verifier and exploitable defects in its implementation, such as parser bugs, are excluded. They concern the implementation rather than the architecture and evaluating them is not feasible within the time frame of the project.
 
 - *Service life.* The device remains in operation for the service life established in the initial situation (@sec-initial-situation) and is updated in the field without physical access.
 - *Signer.* Images are signed by the manufacturer in accordance with the requirements of the specific signature algorithm. The signer is trusted.
 - *Attacker.* The attacker can deliver arbitrary images to the update mechanism and replay any image that was valid at some earlier point. The attacker can also run code as the application, for example by exploiting a vulnerability in it, with all the access the platform grants the application. Once a signature scheme or hash function is broken, the attacker can forge signatures under every root that depends on it.
 
-== Properties
-#property([Multiple verification roots], <prop-multiple-roots>) The boot chain must be able to hold more than one verification root at a time, each bound to its signature scheme, and select the root to verify an image against at runtime rather than through a build-time option. Without this property a change of scheme would have to replace the verifier and re-sign every image in a single step.
+== Failure mode analysis <sec-fmea>
+The properties are derived with a failure mode and effects analysis (FMEA). For each function of a system, an FMEA asks how the function can fail, what causes the failure and what its effect is. FMEA originates in reliability engineering. As proposed by Schmittner et al. @schmittner-fmvea, it is extended by attacks as further causes of failure modes next to accidental ones such as power loss. Their method rates attacks by an attack probability, whereas the ratings here follow the classic FMEA.
 
-#property([Authenticated root transition], <prop-root-transition>) A new verification root may only be adopted if a root that is trusted at that moment authorises it. No unauthorised path, such as a debug interface or an unsigned configuration field, may add a root. This is the mechanism by which a device can "recognize future updates signed with the new certificates" @nsa-csa-immediate-actions. The rationale is that otherwise an attacker would be able to just inject any root of their choosing.
+=== Object and procedure
+The object of the analysis is a conventional secure boot chain as found in upstream #gls("mcuboot", first: false) in its default configuration (@sec-state-of-the-art): a bootloader whose verification root, verifier and hash function are fixed at build time verifies the application on every boot. It is analysed over the service life of the device, during which its root has to be replaced at least once. The analysis deliberately starts from this baseline and not from the architecture of #ref(<architecture>). A crypto-agile device needs six functions from its boot chain over the service life. A function the baseline lacks is a failure mode in its own right:
 
-#property([Irreversible revocation], <prop-revocation>) Retiring a verification root must be a one-way operation that cannot be undone on the device. After revocation, no image signed under that root is accepted, including images that were valid before. Additionally the revoked root cannot be adopted again. The same applies to the code of the boot chain: a previous version that still trusts a revoked root must not run again. This corresponds to the instruction to remove references to old trust anchors @nsa-csa-immediate-actions. The reason for this is to prevent an attacker from using an old scheme to forge valid updates, a so-called downgrade attack.
++ Verify an image before it is started.
++ Adopt a new verification root.
++ Revoke an old verification root.
++ Replace the cryptographic code, i.e. verifier and hash function.
++ Activate updated boot chain code.
++ Provide the resources for all of the above.
 
-#property([Safe transition], <prop-safe-transition>) Every change to the set of trusted roots or to the verifier code must be atomic with respect to power loss. After an interruption at any point, the device ends up in either the old or the new state and in both it can boot an image that is valid in that state. In particular, a root must not be revoked before an image signed under its successor is installed. Code must be activated exactly as it was verified, with no opportunity for other code to modify it in between. And new verifier code that turns out not to work must not leave the device unable to boot. This means the previous state has to remain available until the new one has proven itself. The underlying reason is that a device left unable to boot needs physical intervention by the manufacturer or in the worst case cannot be recovered at all.
+For a function the baseline lacks, the analysis also considers a straightforward addition of that function to the baseline. Such an addition brings failure modes of its own, which the analysis includes. Activating application images is not such a gap: the baseline already swaps them in a power-fail safe way and verifies them before they are started. Function 5 therefore only concerns the boot chain, which the baseline cannot update.
 
-#property([Replaceable cryptography], <prop-replaceable-crypto>) A root of a new scheme is of no use without code to verify it. Every cryptographic primitive the boot chain depends on must therefore be replaceable in the field, including the hash function that computes the image digest, and its replacement must satisfy @prop-root-transition to @prop-safe-transition. Otherwise migration is limited to the schemes known at commissioning and a break of the hash function cannot be answered at all. This addresses the call for "capacity for future algorithm updates" @nsa-pqc-press-release. The property holds without exception, including the code that runs first after every reset and that cannot itself be replaced in the field without risking the device. A primitive in such code binds the device to it for its entire service life. A fixed stage that verifies the next one with a hash-based signature, for example, would bind the device permanently to that hash function. The same applies to the signature verification in the immutable boot ROM many microcontrollers offer, so it cannot be relied on as the root of trust.
+The analysis proceeds in four steps:
 
-#property([Bounded cost], <prop-bounded-cost>) The flash, #gls("ram", first: false) and boot-time overhead of the agility mechanism, separate from that of the signature schemes, must be bounded and known at commissioning, since neither the flash reserved for the boot chain nor the protected storage can be enlarged later. This includes the protected storage consumed per transition: if each revocation consumes fuses, their number bounds the number of migrations over the service life. 
++ *Identify failure modes.* For each function, the ways it can fail are listed together with their causes. They are identified from the author's experience with embedded boot chains and from known attacks on secure boot, such as rollback to older images. They are then checked for completeness against the threats of the IETF SUIT information model @rfc-9124 (@sec-fmea-completeness).
++ *Rate.* Each failure mode is rated for severity (S), occurrence (O) and detection (D) on the scales of @tab-fmea-scales.
++ *Prioritise.* A failure mode requires a measure if its severity is 5, if its severity is 4 and both occurrence and detection are at least 3 or if its severity is at most 3 and both occurrence and detection are at least 4. Severity 5 decides on its own, since such an effect is not acceptable however rare or detectable it is. If no property can remove a failure mode, it is recorded as a residual risk.
++ *Derive properties.* The required measures are stated solution-neutrally and grouped into the properties of @sec-properties. @tab-properties lists the failure modes each property addresses.
 
 #figure(
   text(size: 8.5pt)[
     #set par(justify: false)
     #table(
-      columns: (auto, 1fr, 1fr),
+      columns: (auto, 1fr, 1fr, 1fr),
       inset: 4.5pt,
       align: left,
-      table.header([*ID*], [*Property*], [*Primary motivation*]),
-      [@prop-multiple-roots], [Multiple verification roots, selected at runtime], [Changing scheme without replacing the verifier and re-signing every image in a single step],
-      [@prop-root-transition], [Root transition authorised by a trusted root], [Preventing an attacker from injecting a root of their own choosing],
-      [@prop-revocation], [Irreversible revocation, including replayed images and boot chain code], [Removing old trust anchors, preventing downgrade to a broken root],
-      [@prop-safe-transition], [Power-fail-safe transition, activation as verified, fallback for faulty verifier code], [No broken field devices due to updates],
-      [@prop-replaceable-crypto], [Every cryptographic primitive replaceable, including the hash function and code that runs first after reset], [Capacity for future algorithms, no primitive bound to the device for its service life],
-      [@prop-bounded-cost], [Bounded and measured cost], [Fixed resources at commissioning],
+      table.header([*Value*], [*Severity (S)*], [*Occurrence (O) over the service life*], [*Detection (D) in time to prevent the effect*]),
+      [1], [No effect on security or availability], [Practically impossible under the assumptions], [Always detected by the device or the signer],
+      [2], [Degraded operation, recoverable by a regular update], [Conceivable, but not expected], [Detected in most cases],
+      [3], [Single devices lost, recoverable by on-site service], [Plausible once], [Detected in some cases],
+      [4], [Fleet-wide loss of the update capability or of devices, recoverable by on-site service], [Likely], [Rarely detected],
+      [5], [Persistent attacker code or permanent loss of devices], [Expected], [Not detectable before the effect occurs],
+    )
+  ],
+  caption: [Rating scales of the failure mode analysis.],
+) <tab-fmea-scales>
+
+The ratings are expert judgements by the author. Occurrence is rated over the whole service life. A failure mode that requires a break first is therefore rated no more likely than the break itself. Detection rates whether a failure mode is noticed in time to prevent its effect. A function the baseline lacks is visible in its design, but the baseline offers no means to act on it. Noticing the gap does not prevent the effect, so it is rated D = 5.
+
+=== Results
+@tab-fmea lists the failure modes of the baseline. Sixteen are addressed by a property, three remain as residual risks and one requires no measure. Eighteen of the twenty have severity 5, which requires a measure on its own. Occurrence and detection therefore only decide for @fm-signer-error and @fm-root-fixed.
+
+#let fn(body) = table.header(level: 2, repeat: false, table.cell(colspan: 8, fill: luma(235))[*#body*])
+
+#[
+#show figure: set block(breakable: true)
+#figure(
+  text(size: 7.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (auto, 1.2fr, 1.2fr, 1.2fr, auto, auto, auto, auto),
+      inset: 3.5pt,
+      align: (left, left, left, left, center, center, center, left),
+      table.header([*ID*], [*Failure mode*], [*Cause*], [*Effect*], [*S*], [*O*], [*D*], [*Measure*]),
+      fn[Function 1: Verify an image before it is started],
+      [#fm(<fm-disclosed-break>)], [Forged image accepted], [Disclosed break of the scheme or hash function of the only root], [Attacker code persists on all devices, no means to change the scheme], [5], [3], [5], [@prop-root-transition, @prop-revocation, @prop-replaceable-crypto],
+      [#fm(<fm-undisclosed-break>)], [Forged image accepted], [Break exploited before its disclosure], [Attacker code persists until the device is migrated], [5], [2], [5], [Residual risk],
+      [#fm(<fm-algorithm-confusion>)], [Image verified under a scheme other than that of its root], [Scheme taken from unauthenticated image metadata while several roots are trusted], [Attacker chooses the weakest trusted scheme or has a signature interpreted under another scheme, attacker code persists], [5], [3], [5], [@prop-root-overlap],
+      [#fm(<fm-signer-error>)], [Image signed under a root the device does not trust], [Signer error], [Image rejected, the previous image keeps running], [2], [3], [1], [None],
+      fn[Function 2: Adopt a new verification root],
+      [#fm(<fm-root-fixed>)], [New root cannot be adopted without replacing verifier and all images in one step], [Root fixed at build time], [Images installed before the change no longer boot, a failed migration update leaves devices without a bootable image until on-site service], [4], [5], [5], [@prop-root-overlap],
+      [#fm(<fm-unauthorised-root>)], [Root adopted without authorisation], [Debug interface, unsigned configuration field or other path not bound to a trusted root], [Attacker root trusted, all images signed under it accepted], [5], [3], [4], [@prop-root-transition],
+      [#fm(<fm-root-takeover>)], [Attacker root adopted through the trusted root], [Break of the trusted root exploited before the transition to its successor is complete], [Attacker root trusted, the migration taken over by the attacker], [5], [2], [5], [Residual risk],
+      [#fm(<fm-missed-migration>)], [New root never adopted], [Device offline or not updated during a migration], [Device keeps trusting a root that may be broken by then, attacker code persists], [5], [3], [4], [Residual risk],
+      fn[Function 3: Revoke an old verification root],
+      [#fm(<fm-revoked-root-replay>)], [Revoked root accepted again], [Replay of an image signed under the revoked root], [Downgrade to the broken scheme, attacker code persists], [5], [3], [5], [@prop-revocation],
+      [#fm(<fm-boot-chain-rollback>)], [Earlier boot chain version runs again], [Replay of an earlier boot chain version signed under a trusted or a revoked root], [Flaws of the earlier verifier or trust in a revoked root return, attacker code persists], [5], [3], [5], [@prop-revocation],
+      [#fm(<fm-revocation-undone>)], [Revocation undone], [Revocation state kept in storage the application can rewrite or reset], [Revoked root trusted again], [5], [2], [4], [@prop-revocation, @prop-boot-chain-integrity],
+      [#fm(<fm-early-revocation>)], [Revocation committed before its successor is in place], [Wrong order of the migration steps, interruption between them, revocation delivered early by the attacker, revocation committed before the new boot chain has proven itself], [No bootable image or no working boot chain, devices lost fleet-wide], [5], [3], [3], [@prop-safe-transition],
+      fn[Function 4: Replace the cryptographic code],
+      [#fm(<fm-fixed-primitive>)], [Primitive cannot be replaced], [Primitive in fixed code, such as the first stage or the boot ROM], [Break of the primitive cannot be answered for the service life, hardware refresh], [5], [3], [5], [@prop-replaceable-crypto],
+      [#fm(<fm-faulty-verifier>)], [New verifier code does not work], [Defect or wrong parameters in the new code], [Boot chain no longer starts, device permanently lost], [5], [3], [2], [@prop-safe-transition],
+      [#fm(<fm-boot-chain-modified>)], [Boot chain modified by the application], [Boot chain kept writable so that it can be replaced, application compromised], [Boot chain code that skips verification runs on every reset, attacker code persists], [5], [3], [5], [@prop-boot-chain-integrity],
+      fn[Function 5: Activate updated boot chain code],
+      [#fm(<fm-inconsistent-activation>)], [Boot chain left inconsistent], [Power loss during the activation], [Boot chain no longer starts, device permanently lost], [5], [3], [4], [@prop-safe-transition],
+      [#fm(<fm-toctou>)], [Code activated other than verified], [Code modified between verification and activation], [Unverified boot chain code runs on every reset, attacker code persists], [5], [2], [5], [@prop-safe-transition],
+      [#fm(<fm-wrong-role>)], [Image activated in a role it was not signed for], [Applications and boot chain code signed under the same root, image type or target hardware not authenticated], [Application or boot chain of another device runs as boot chain code, device lost or attacker code persists], [5], [3], [4], [@prop-safe-transition],
+      fn[Function 6: Provide the resources],
+      [#fm(<fm-verifier-too-large>)], [Verifier of a future scheme does not fit], [Flash of the boot chain sized for the schemes known at commissioning], [Migration to the required scheme impossible, break cannot be answered, hardware refresh], [5], [3], [5], [@prop-bounded-cost],
+      [#fm(<fm-revocation-exhausted>)], [Revocation storage exhausted], [Each revocation consumes fuses or counter values], [No further revocation possible, a later break cannot be answered], [5], [3], [5], [@prop-bounded-cost],
+    )
+  ],
+  caption: [Failure modes of a conventional secure boot chain over the service life, with ratings and the resulting measures.],
+) <tab-fmea>
+]
+
+@fm-undisclosed-break, @fm-root-takeover and @fm-missed-migration require a measure, but no property of the boot chain removes them. @fm-undisclosed-break and @fm-root-takeover stem from a break that is exploited before it is disclosed or before the device has left the broken root. Until then, a forged signature cannot be told apart from a genuine one. Requiring signatures under two independent schemes reduces both as long as only one of the schemes is broken, at a cost in flash and boot time. Whether this is worth it is decided in the architecture. @fm-missed-migration concerns a device that misses migrations. Its boot chain cannot adopt a root that is never delivered to it. All three are recorded as residual risks. @fm-signer-error requires no measure, since the device detects the error itself and keeps running the previous image.
+
+=== Completeness <sec-fmea-completeness>
+The failure modes are checked against the 18 threats of the IETF SUIT information model for firmware updates @rfc-9124. Unauthenticated images correspond to @fm-disclosed-break to @fm-algorithm-confusion, @fm-unauthorised-root, @fm-root-takeover and @fm-boot-chain-modified. Rollback corresponds to @fm-revoked-root-replay and @fm-boot-chain-rollback. A device that stays offline for a long time corresponds to @fm-missed-migration. Both threats of modification between verification and use correspond to @fm-toctou. Images of the wrong type, format, location or device correspond to @fm-wrong-role where they are activated as boot chain code. Extra code appended after a valid image is not a failure mode of the baseline. Its digest covers the header, the payload and the protected metadata of an image. The boot chain never starts anything beyond these parts. This only holds as long as a replaced verifier authenticates at least the same parts, which @prop-replaceable-crypto therefore requires. The remaining threats concern the transport and status reporting, the confidentiality of images, the signer, access rights, the installation of application images and rollback of applications under a trusted root. They lie outside the scope. Accidental causes and the needs of a migration over the service life have no counterpart among the SUIT threats. They only follow from the functions of the boot chain, so the SUIT threats serve as a check and not as the source of the failure modes.
+
+== Properties
+#property([Overlapping verification roots], <prop-root-overlap>) During a root transition, images signed under the old root and images signed under the new root must both be bootable until the transition is complete. The scheme under which an image is verified must follow from the trusted root and not from the image.
+
+#property([Authenticated root transition], <prop-root-transition>) A new verification root may only be adopted if a root that is trusted at that moment authorises it. This lets a device "recognize future updates signed with the new certificates" @nsa-csa-immediate-actions.
+
+#property([Irreversible revocation], <prop-revocation>) Revoking a verification root must be a one-way operation. Afterwards, neither the root nor any image signed under it is accepted again. Once a new version of the boot chain has proven itself, no previous version may run again. This corresponds to the instruction to remove references to old trust anchors @nsa-csa-immediate-actions.
+
+#property([Safe transition], <prop-safe-transition>) Every change to the trusted roots or to the verifier code must be atomic with respect to power loss and must leave the device able to boot. The previous state has to remain available until the new one has proven itself. A root must not be revoked before an image signed under its successor is installed and the new boot chain has proven itself. Code must be activated exactly as it was verified and only in the role and on the device it was signed for. New code has proven itself once it has booted and confirmed that it works.
+
+#property([Replaceable cryptography], <prop-replaceable-crypto>) Every cryptographic primitive the boot chain depends on must be replaceable in the field, including the hash function. This includes primitives in code that cannot itself be replaced, such as the boot ROM of the microcontroller or a fixed first stage. A replacement must satisfy @prop-root-transition to @prop-safe-transition and must authenticate at least the same parts of an image as the code it replaces. This addresses the call for "capacity for future algorithm updates" @nsa-pqc-press-release.
+
+#property([Boot chain integrity], <prop-boot-chain-integrity>) The application must not be able to modify the code or the state of the boot chain, including its revocation state, although a replaceable boot chain has to stay writable for its own updates.
+
+#property([Bounded cost], <prop-bounded-cost>) The flash, #gls("ram", first: false) and boot-time overhead of the agility mechanism must be bounded and known at commissioning, including the revocation storage each migration consumes. The flash of the boot chain must leave room for the verifier of a future scheme and the revocation storage must suffice for the migrations expected over the service life. #gls("ram", first: false) and boot time do not stem from a failure mode but from the project scope (@sec-project-scope).
+
+#figure(
+  text(size: 8.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (auto, 1fr, 1fr, auto),
+      inset: 4.5pt,
+      align: left,
+      table.header([*ID*], [*Property*], [*Primary motivation*], [*Failure modes*]),
+      [@prop-root-overlap], [Old and new root overlap during a transition, scheme bound to the root], [Changing scheme without replacing the verifier and re-signing every image in a single step], [@fm-algorithm-confusion, @fm-root-fixed],
+      [@prop-root-transition], [Root transition authorised by a trusted root], [Preventing an attacker from injecting a root of their own choosing], [@fm-disclosed-break, @fm-unauthorised-root],
+      [@prop-revocation], [Irreversible revocation, including replayed images and earlier boot chain versions], [Removing old trust anchors, preventing downgrade to a broken root], [@fm-disclosed-break, @fm-revoked-root-replay to @fm-revocation-undone],
+      [@prop-safe-transition], [Power-fail-safe transition, activation as verified and in the signed role, fallback for faulty verifier code], [No broken field devices due to updates], [@fm-early-revocation, @fm-faulty-verifier, @fm-inconsistent-activation to @fm-wrong-role],
+      [@prop-replaceable-crypto], [Every cryptographic primitive replaceable, including the hash function and primitives in fixed code], [Capacity for future algorithms, no primitive bound to the device for its service life], [@fm-disclosed-break, @fm-fixed-primitive],
+      [@prop-boot-chain-integrity], [Code and state of the boot chain not modifiable by the application], [No persistence of attacker code through a writable boot chain], [@fm-revocation-undone, @fm-boot-chain-modified],
+      [@prop-bounded-cost], [Cost bounded and known at commissioning, reserve for future verifiers and migrations], [Fixed resources at commissioning], [@fm-verifier-too-large, @fm-revocation-exhausted],
     )
   ],
   caption: [Properties a crypto-agile boot architecture has to provide.],

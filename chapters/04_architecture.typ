@@ -11,7 +11,7 @@ This chapter derives an architecture for the #gls("poc", first: false) based on 
 
 #adr([Boot stage in two slots behind a cryptography-free selector], <adr-boot-stage-slots>)
 === Context and problem statement
-Every cryptographic primitive the boot chain depends on, including the hash function and any primitive in the code that runs first after reset, has to be replaceable in the field (@prop-replaceable-crypto). Every replacement has to be power-fail safe, activate exactly the verified code and fall back if the new code does not work (@prop-safe-transition). The question is how the boot chain is laid out so that #gls("mcuboot", first: false) itself, which holds the verifier, can be replaced.
+Every cryptographic primitive the boot chain depends on, including the hash function, has to be replaceable in the field. Code that cannot be replaced must therefore not verify anything itself (@prop-replaceable-crypto). Every replacement has to be power-fail safe, activate exactly the verified code and fall back if the new code does not work (@prop-safe-transition). The question is how the boot chain is laid out so that #gls("mcuboot", first: false) itself, which holds the verifier, can be replaced.
 
 === Considered options
 + *Single #gls("mcuboot", first: false), permanently locked.* #gls("mcuboot", first: false) is installed once and write-protected permanently at commissioning.
@@ -301,6 +301,12 @@ The architecture accepts the following risks:
 
 - *Failure of the write protection.* The selector verifies nothing, so an attacker who bypasses the write protection can replace the active generation with code that skips verification (@adr-boot-stage-slots). The security of the boot chain therefore reduces to the write protection of the platform.
 - *Missing protected storage.* On a platform without storage that cannot be reset, the security version can only be kept in write-protected flash. Revocation then holds only as long as the write protection does.
-- *Break exploited before its disclosure* (FM2 in @tab-fmea). A break of a trusted scheme or of the hash function that is exploited before it becomes known is not covered (@adr-signature-combination).
-- *Devices that miss migrations.* A device that misses migrations over an extended period still trusts a root that may be broken by then, so an attacker can forge images it accepts. Such a device carries other unpatched vulnerabilities as well. On-site service can bring it back to a current root only as long as it has not been taken over. A device on which an attacker has already installed a forged boot stage may not be recoverable and has to be replaced.
+- *Break exploited before the device has left the broken root* (@fm-undisclosed-break, @fm-root-takeover). Until then, the attacker can have forged images accepted or authorise a root of their own (@adr-signature-combination).
+- *Devices that miss migrations* (@fm-missed-migration). A device that misses migrations over an extended period still trusts a root that may be broken by then, so an attacker can forge images it accepts. Such a device carries other unpatched vulnerabilities as well. On-site service can bring it back to a current root only as long as it has not been taken over. A device on which an attacker has already installed a forged boot stage may not be recoverable and has to be replaced.
 
+
+== Limitations <sec-limitations>
+The architecture does not address the following:
+
+- *Rollback under a trusted root.* The architecture prevents images and boot chain code under a revoked root from running again (@prop-revocation). It does not prevent rollback of the application to an older version signed under a root that is still trusted. This concerns secure boot independently of the verification root and is left to the update mechanism.
+- *Compromised signing key.* A compromised key also forces a root migration, but the boot chain cannot distinguish the manufacturer from the holder of a stolen key. Like an attacker after a break (@fm-root-takeover), the holder can authorise a root of their own. Detecting and answering such a compromise lies with the manufacturer.

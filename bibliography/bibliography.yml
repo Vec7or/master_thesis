@@ -375,6 +375,9 @@ nsa-csa-immediate-actions:
   publisher:
     name: National Security Agency/Central Security Service
     location: Fort Meade, MD, USA
+  url:
+    value: https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF
+    date: 2026-12-25
 
 pqc-joint-statement:
   type: Misc
@@ -406,3 +409,30 @@ nordic-nsib:
   url:
     value: https://nrfconnectdocs.nordicsemi.com/ncs/latest/nrf/samples/bootloader/README.html
     date: 2026-12-13
+
+schmittner-fmvea:
+  type: Article
+  title: "Security Application of Failure Mode and Effect Analysis (FMEA)"
+  author: ["Christoph Schmittner", "Thomas Gruber", "Peter Puschner", "Erwin Schoitsch"]
+  date: 2014
+  page-range: 310-326
+  parent:
+    type: Proceedings
+    title: "Computer Safety, Reliability, and Security (SAFECOMP 2014), Lecture Notes in Computer Science, vol. 8666"
+    publisher: Springer
+  serial-number:
+    doi: "10.1007/978-3-319-10506-2_21"
+
+rfc-9124:
+  type: Report
+  title: "A Manifest Information Model for Firmware Updates in Internet of Things (IoT) Devices"
+  author: ["Brendan Moran", "Hannes Tschofenig", "Henk Birkholz"]
+  date: 2022-01
+  publisher:
+    name: Internet Engineering Task Force
+  serial-number:
+    serial: "RFC 9124"
+    doi: "10.17487/RFC9124"
+  url:
+    value: https://www.rfc-editor.org/rfc/rfc9124
+    date: 2026-12-25
