@@ -256,9 +256,7 @@ A new generation of #gls("mcuboot", first: false) may no longer contain the veri
 - Bad: a boot stage update is always delivered together with a bridge application.
 
 == Architecture Review
-An architectural review of the high-level architecture defined in this chapter was done with several experts in the field of embedded systems. The feedback received was mostly positive. There were some inputs which were taken into consideration for the final architecture.
-
-#text(fill: rgb("#cc0000"), size: 24pt)[ToDo!!]
+An architectural review of the high-level architecture defined in this chapter was done with two experts, one in the field of embedded systems and one in the field of cryptography. The feedback received was mostly positive. There were some inputs which were taken into consideration for the final architecture. See #ref(<architecture-review-breitenmoser>) and #ref(<architecture-review-tschudi>) for more details.
 
 = Resulting Architecture
 == System Overview
