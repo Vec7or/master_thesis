@@ -436,3 +436,16 @@ rfc-9124:
   url:
     value: https://www.rfc-editor.org/rfc/rfc9124
     date: 2026-12-25
+
+tcg-dice:
+  type: Report
+  title: "Hardware Requirements for a Device Identifier Composition Engine"
+  author: Trusted Computing Group
+  date: 2018-03-22
+  serial-number:
+    version: "Family 2.0, Level 00, Revision 78"
+  publisher:
+    name: Trusted Computing Group
+  url:
+    value: https://trustedcomputinggroup.org/resource/hardware-requirements-for-a-device-identifier-composition-engine/
+    date: 2026-12-25

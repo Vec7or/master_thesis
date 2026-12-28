@@ -7,6 +7,11 @@
 = Overview
 This chapter derives an architecture for the #gls("poc", first: false) based on the properties and assumptions stated in #ref(<prestudy>). The architecture and design decisions are documented using #gls("adr", first: false)s based on the markdown #gls("adr", first: false) templates from @adr-github. The decisions are based on the prestudy as well as on further research and analysis done for this chapter.
 
+= Design process
+The architecture started from the question of what remains of secure boot if the immutable root of trust is removed. @prop-replaceable-crypto rules out any primitive in code that cannot be replaced, so the fixed part of the boot chain cannot verify anything. Starting from this, the author worked out how trust can nevertheless be established and passed on. The resulting decisions are recorded in the ADRs below and were reviewed by two experts.
+
+Only after the architecture was complete did the author come across the Device Identifier Composition Engine (DICE) of the Trusted Computing Group @tcg-dice. Its immutable part is kept minimal: on reset it measures the first mutable layer and derives a secret from that measurement before passing control to it. Each layer repeats this for the next. As in this architecture, the fixed part verifies no signatures and everything above it can be updated. That an independently developed industry standard arrived at the same core idea increases the confidence in the approach. The two differ in how trust is expressed. DICE always starts the next layer and a modified layer receives a different identity, which a remote party detects by attestation. In this architecture, the active generation enforces the verification of everything after it instead. DICE also binds the device to the hash function of its engine, which the selector of this architecture avoids by containing no cryptography at all.
+
 = ADRs
 
 #adr([Boot stage in two slots behind a cryptography-free selector], <adr-boot-stage-slots>)
