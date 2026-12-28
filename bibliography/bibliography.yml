@@ -441,11 +441,53 @@ tcg-dice:
   type: Report
   title: "Hardware Requirements for a Device Identifier Composition Engine"
   author: Trusted Computing Group
-  date: 2018-03-22
-  serial-number:
-    version: "Family 2.0, Level 00, Revision 78"
-  publisher:
-    name: Trusted Computing Group
   url:
     value: https://trustedcomputinggroup.org/resource/hardware-requirements-for-a-device-identifier-composition-engine/
     date: 2026-12-25
+
+ms-secure-boot-keys:
+  type: web
+  title: "Windows Secure Boot Key Creation and Management Guidance"
+  author: Microsoft
+  date: 2026-08-05
+  parent:
+    type: Reference
+    title: "Microsoft Learn"
+  url:
+    value: https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/windows-secure-boot-key-creation-and-management-guidance
+    date: 2026-12-28
+
+avb-readme:
+  type: web
+  title: "Android Verified Boot 2.0 (README.md)"
+  author: Android Open Source Project
+  parent:
+    type: Repository
+    title: platform/external/avb
+  url:
+    value: https://android.googlesource.com/platform/external/avb/+/refs/heads/main/README.md
+    date: 2026-12-28
+
+tuf-spec:
+  type: Report
+  title: "The Update Framework Specification"
+  author: The Update Framework project
+  date: 2026-10-08
+  serial-number:
+    version: "1.0.37"
+  url:
+    value: https://theupdateframework.github.io/specification/latest/
+    date: 2026-12-28
+
+
+tfm-bl1:
+  type: web
+  title: "BL1 Immutable bootloader"
+  author: Trusted Firmware-M project
+  parent:
+    type: Reference
+    title: "Trusted Firmware-M Documentation"
+  url:
+    value: https://trustedfirmware-m.readthedocs.io/en/latest/design_docs/booting/bl1.html
+    date: 2026-12-28
+

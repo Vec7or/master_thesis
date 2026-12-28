@@ -7,10 +7,29 @@
 = Overview
 This chapter derives an architecture for the #gls("poc", first: false) based on the properties and assumptions stated in #ref(<prestudy>). The architecture and design decisions are documented using #gls("adr", first: false)s based on the markdown #gls("adr", first: false) templates from @adr-github. The decisions are based on the prestudy as well as on further research and analysis done for this chapter.
 
-= Design process
+= Design process <sec-design-process>
 The architecture started from the question of what remains of secure boot if the immutable root of trust is removed. @prop-replaceable-crypto rules out any primitive in code that cannot be replaced, so the fixed part of the boot chain cannot verify anything. Starting from this, the author worked out how trust can nevertheless be established and passed on. The resulting decisions are recorded in the ADRs below and were reviewed by two experts.
 
 Only after the architecture was complete did the author come across the Device Identifier Composition Engine (DICE) of the Trusted Computing Group @tcg-dice. Its immutable part is kept minimal: on reset it measures the first mutable layer and derives a secret from that measurement before passing control to it. Each layer repeats this for the next. As in this architecture, the fixed part verifies no signatures and everything above it can be updated. That an independently developed industry standard arrived at the same core idea increases the confidence in the approach. The two differ in how trust is expressed. DICE always starts the next layer and a modified layer receives a different identity, which a remote party detects by attestation. In this architecture, the active generation enforces the verification of everything after it instead. DICE also binds the device to the hash function of its engine, which the selector of this architecture avoids by containing no cryptography at all.
+
+Other boot chains fix more in their immutable part (#ref(<tab-similar-architectures>)). Those that verify keep their algorithms for the service life of the device. A fixed pair only helps if the right pair was chosen before shipping.
+
+#figure(
+  text(size: 8.5pt)[
+    #set par(justify: false)
+    #table(
+      columns: (auto, 1fr, auto),
+      inset: 4.5pt,
+      align: left,
+      table.header([*Immutable part*], [*Examples*], [*Fixed for the service life*]),
+      [Verifies with a fixed algorithm], [nRF Secure Immutable Bootloader @nordic-nsib, TF-M BL1 @tfm-bl1], [One signature algorithm],
+      [Verifies with a fixed pair], [wolfBoot hybrid mode @wolfboot-pq-docs], [Two signature algorithms],
+      [Only measures], [DICE @tcg-dice], [One hash function],
+      [Verifies nothing], [This architecture], [No cryptography],
+    )
+  ],
+  caption: [Boot chains grouped by what their immutable part does],
+) <tab-similar-architectures>
 
 = ADRs
 
@@ -166,10 +185,10 @@ The mechanism used by the #gls("poc", first: false) is chosen together with its 
 A signature scheme may turn out to be weak during the service life of a device. The architecture can answer this in two ways: by migration, where a new root is adopted under a trusted root (@prop-root-transition) and the weakened one is revoked (@prop-revocation), or by combining signatures so that a single broken scheme does not suffice for a forgery. Migration is available in any case. But migration covers a weakness only if the weakness becomes known and the device is migrated before the weakness can be exploited in practice. The question of this ADR is whether signatures are additionally combined, so that a break exploited before its disclosure is covered as well.
 
 === Considered options
-+ *A single signature per image.* Every image, including boot stage images, carries a signature, which is accepted if it is valid under any trusted root. A single valid signature suffices.
++ *A single signature per image.* Every image, including boot stage images, carries a signature under the root of the generation that verifies it. A single valid signature suffices.
 + *Classical and post-quantum signature combined*, as recommended by #gls("bsi", first: false) @bsi-tr-02102-1. Every image carries a classical and a post-quantum signature and both have to be valid.
 + *Two post-quantum signatures required.* Every image carries signatures under two different post-quantum schemes and both have to be valid.
-+ *A single designated root for the boot chain*, while applications may be signed under any trusted root. Only this root may sign new boot stage generations, which carry the trusted roots (@adr-roots-in-boot-stage).
++ *A designated root for the boot chain.* New boot stage generations may only be signed under one designated root, while applications may also be signed under other roots.
 
 === Decision outcome
 #figure(
@@ -187,7 +206,7 @@ A signature scheme may turn out to be weak during the service life of a device. 
         [*Cost on the device*],
         [*Cost on the signer*],
       ),
-      [1], [Single signature, every root authorises], [Not covered], [Not covered], [One verifier, one verification], [One key infrastructure per scheme],
+      [1], [Single signature under the root of the generation], [Not covered], [Not covered], [One verifier, one verification], [One key infrastructure per scheme],
       [2], [Classical and post-quantum combined], [Covered only while the classical scheme holds], [Not covered], [Two verifiers, two verifications], [Classical and post-quantum key infrastructure],
       [3], [Two post-quantum signatures], [Covered], [Not covered], [Two verifiers, two verifications], [Two post-quantum key infrastructures in parallel],
       [4], [Single designated root for the boot chain], [Covered only for boot stage images and only if the broken scheme is not that of the designated root], [Not covered], [One verifier, designation stored on the device], [Two roles per root, migration of the designation],
@@ -197,10 +216,10 @@ A signature scheme may turn out to be weak during the service life of a device. 
 ) <tab-adr-signature-combination>
 
 - Option 2 depends on a classical signature, which, following the #gls("nsa", first: false) advisory of December 2026 to accelerate the transition, cannot be trusted over the service life of a device. Once the classical scheme falls, option 2 offers the same protection as option 1 at a higher cost on the device and the signer.
-- Option 3 covers an undisclosed break of one post-quantum scheme, but not a break of the hash function, since both signatures cover the same digest. Each root then consists of two schemes, so the device holds two verifiers and verifies twice on every boot. During a migration, the old and the new root are trusted at the same time and the signer operates up to four key infrastructures in parallel.
-- Option 4 only protects boot stage images and only as long as the scheme of the designated root holds. A forged application still runs, controls the update channel and can withhold the migration. So it adds complexity for little gain.
+- Option 3 covers an undisclosed break of one post-quantum scheme, but not a break of the hash function, since both signatures cover the same digest. Each root then consists of two schemes, so the device holds two verifiers and verifies twice on every boot. During a migration, the old and the new root are both in use and the signer operates up to four key infrastructures in parallel.
+- Option 4 requires a generation to trust more than one root. In @adr-roots-in-boot-stage, each generation trusts exactly one root, which verifies both new generations and applications. Option 4 also only protects boot stage images and only as long as the scheme of the designated root holds. A forged application still runs, controls the update channel and can withhold the migration. So it adds complexity for little gain.
 
-*Option 1 is therefore chosen*: every image carries a single signature and every trusted root may sign it. The risk of a weak post-quantum scheme is answered by crypto agility rather than by combination, for the following reasons:
+*Option 1 is therefore chosen*: every image carries a single signature under the root of the generation that verifies it. The only exception is the bridge image of @adr-bridge-application, which carries one signature for each of two generations. The risk of a weak post-quantum scheme is answered by crypto agility rather than by combination, for the following reasons:
 
 - *Simplicity.* The signer operates one key infrastructure per scheme and the device verifies one signature per image.
 - *Limited gain of a combination.* No option covers an undisclosed break of the hash function. A combination therefore buys only partial protection against undisclosed breaks, at the cost of a second signature and verification per image (@prop-bounded-cost).
@@ -211,7 +230,7 @@ This accepts the risk of a break that is exploited before it becomes known, in e
 
 === Consequences
 - Good: a single key infrastructure per scheme on the signer side and a single verification per image on the device.
-- Good: all roots are equal, so the device stores no roles and no designation that would itself have to be migrated.
+- Good: each generation trusts a single root without roles, so the device stores no designation that would itself have to be migrated.
 - Bad: a break of any trusted scheme or of the hash function that is exploited before its disclosure is not covered.
 - Bad: a device that is not migrated in time stays exposed until its migration, as with any other disclosed vulnerability.
 - Bad: a device that already executed a forged image cannot be assumed recoverable in the field, since that image controls the update channel and can withhold the migration.
