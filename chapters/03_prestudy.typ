@@ -38,7 +38,11 @@ Since no variant of #gls("mcuboot", first: false) can migrate its verification r
 The cost of post-quantum signatures on constrained hardware is likewise partly known. Algorithm-level benchmarks for #gls("ml-dsa", first: false) exist for the Cortex-M33 class @riou-mldsa-benchmarking. Additionally a short paper reports secure boot measurements showing that software-only ML-DSA-87 verification is over 10 times slower than hardware-accelerated #gls("ecdsa", first: true) @ricardini-pq-secure-boot. The effect of post-quantum signatures on #gls("suit", first: true) based updates for constrained devices was examined on a different operating system and update stack as early as 2021 @banegas-pq-suit.
 
 == Resulting gap
-Two things have been identified that are missing. First, a measurement of these costs inside the MCUboot boot path itself, covering the flash footprint of the verification code as well as the RAM consumption of the full image validation routine. Second, an architecture that keeps the verification root migratable after deployment.
+Two things have been identified that are missing.
+
+The first is an architecture that keeps the verification root migratable after deployment (#gls("rq", first: false) 2). The verification root and its algorithm are fixed when #gls("mcuboot", first: false) is built and cannot be replaced afterwards.
+
+The second is a measurement of the cost inside the #gls("mcuboot", first: false) boot path itself (#gls("rq", first: false) 3). The existing secure boot measurements cover only ML-DSA-87 in a proprietary boot chain and do not report the flash footprint @ricardini-pq-secure-boot. This work measures the flash footprint of the verification code, the #gls("ram", first: false) consumption of the full image validation routine and the verification time for each selected scheme.
 
 = Signature Scheme Selection
 This part covers the second step of the chapter: deciding which post-quantum signature schemes the #gls("poc", first: false) should implement and measure. The selection is made against standardised specifications, not against the research literature. The standardised schemes have undergone years of public cryptanalysis during the standardisation process, which makes them the most thoroughly examined candidates available for a device with an extended lifetime, even though, as argued below, their security cannot be taken as permanent.
